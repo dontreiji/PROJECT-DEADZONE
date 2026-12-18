@@ -1353,7 +1353,7 @@ const achievementCatalog:{id:string;title:string;description:string}[]=[
 ];
 function persistAchievements(){localStorage.setItem('deadzoneAchievements',JSON.stringify(achievementProgress));scheduleCloudSave();}
 function recordEnemyElimination(headshot:boolean){
- lifetimeKills++;localStorage.setItem('deadzoneLifetimeKills',String(lifetimeKills));
+ lifetimeKills++;localStorage.setItem('deadzoneLifetimeKills',String(lifetimeKills));scheduleCloudSave();
  if(lifetimeKills===1)awardAchievement('first_blood');
  if(headshot)awardAchievement('headshot');
  if(lifetimeKills>=100)awardAchievement('hundred_kills');
@@ -1398,7 +1398,7 @@ function registerBossDefeat(id:BossId){
 function setFirstBossChoice(id:string){
  if(id!=='cerberus'&&id!=='titan'&&id!=='hydra')return;
  if(!bossProgress.defeated.includes(id))return;
- firstBossChoice=id;firstBossStage=Math.max(1,Math.floor(Number(localStorage.getItem('deadzoneStage')||'1')||1));localStorage.setItem('deadzoneFirstBoss',id);localStorage.setItem('deadzoneFirstBossStage',String(firstBossStage));
+ firstBossChoice=id;firstBossStage=Math.max(1,Math.floor(Number(localStorage.getItem('deadzoneStage')||'1')||1));localStorage.setItem('deadzoneFirstBoss',id);localStorage.setItem('deadzoneFirstBossStage',String(firstBossStage));scheduleCloudSave();
 }
 
 function skin(list:Cosmetic[],id:string){return list.find(x=>x.id===id)||list[0];}
@@ -1438,15 +1438,16 @@ function showRunEnd(){
 function showStageClear(){
  active=false;bossActive=false;boss.enabled=false;bossHud.style.display='none';
  document.exitPointerLock?.();awardRunGold();
- stageClearSummary.textContent=(currentBossKind==='cerberus'?'CERBERUS':'TITAN-01')+' NEUTRALIZADO. A PRÓXIMA OPERAÇÃO AGUARDA.';
+ stageClearSummary.textContent=(currentBossKind==='cerberus'?'CERBERUS':currentBossKind==='hydra'?'HYDRA':'TITAN-01')+' NEUTRALIZADO. A PRÓXIMA OPERAÇÃO AGUARDA.';
  if(!stageClearReward.textContent)stageClearReward.textContent='CHEFÃO DERROTADO NOVAMENTE — NENHUMA NOVA RELÍQUIA.';
  runEndPanel.style.display='none';stagePanel.style.display='grid';
 }
-function beginNextStage(){
+async function beginNextStage(){
  const stage=nextStageNumber(Number(localStorage.getItem('deadzoneStage')||'1'));
  if(stage>=5)awardAchievement('five_stages');
  localStorage.setItem('deadzoneStage',String(stage));
  sessionStorage.setItem('deadzoneAutoNextStage','1');
+ if(cloudSignedIn){try{await saveCloudProgress(localProgressSnapshot());}catch(error){accountStatus.textContent='ESTÁGIO SALVO LOCALMENTE; SINCRONIZAÇÃO PENDENTE.';}}
  window.location.reload();
 }
 function awardRunGold(){if(runFinished)return;runFinished=true;const earned=calculateRunGold(score,bonusRunGold);walletGold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;scheduleCloudSave();if(cloudSignedIn&&!developerTestMode){const stage=Math.max(1,Number(localStorage.getItem('deadzoneStage')||'1')||1);void submitCloudScore(score,stage,eliminated,crypto.randomUUID()).then(()=>{accountStatus.textContent='PONTUAÇÃO ENVIADA AO RANKING GLOBAL.';}).catch(error=>{accountStatus.textContent='PONTUAÇÃO NÃO ENVIADA: '+(error instanceof Error?error.message:'erro desconhecido');});}}
@@ -1589,7 +1590,7 @@ function shoot() {
       candidates.sort((a,b)=>a.d-b.d);if(weapon==='sniper'){for(const c of candidates)if(!hitMap.has(c.t))hitMap.set(c.t,{zone:c.zone,distance:c.d,error:c.error});}else if(candidates.length&&!hitMap.has(candidates[0].t)){const c=candidates[0];hitMap.set(c.t,{zone:c.zone,distance:c.d,error:c.error});}
     }
     const hits=Array.from(hitMap.entries()).sort((a,b)=>a[1].distance-b[1].distance);spawnTracer(playerShotStart,playerShotStart.clone().add(direction.clone().mulScalar(weapon==='sniper'?38:24)),playerTracerMat,weapon==='sniper'?0.012:0.028,0.12);
-    for(const [t,h] of hits){if(!t.alive)continue;if(t.hp>1){t.hp--;continue;}t.alive=false;t.deathTime=0;t.headshot=h.zone==='head';t.deathVelocity=new pc.Vec3((Math.random()-.5)*1.25,1.35,-.45);t.deathAngularVelocity=new pc.Vec3(-25+Math.random()*50,(Math.random()-.5)*45,(Math.random()<.5?-1:1)*165);t.jointPose=t.joints.map((_,i)=>i%4===0?-42:i%4===1?-62:i%4===2?24:58);t.jointVelocity=t.joints.map(()=>0);const base=t.elite?200:100,reflex=Math.round(200*Math.max(0,1-(performance.now()/1000-t.spawnTime)/5));score+=Math.round(((t.headshot?base*2.5:base)+reflex+Math.round(150*Math.max(0,1-h.error/.035)))*scoreMultiplier);eliminated++;recordEnemyElimination(t.headshot);}
+    for(const [t,h] of hits){if(!t.alive)continue;if(t.hp>1){t.hp--;continue;}t.alive=false;t.deathTime=0;t.headshot=h.zone==='head';t.deathVelocity=new pc.Vec3((Math.random()-.5)*1.25,1.35,-.45);t.deathAngularVelocity=new pc.Vec3(-25+Math.random()*50,(Math.random()-.5)*45,(Math.random()<.5?-1:1)*165);t.jointPose=t.joints.map((_,i)=>i%4===0?-42:i%4===1?-62:i%4===2?24:58);t.jointVelocity=t.joints.map(()=>0);const base=t.elite?200:100,reflex=Math.round(200*Math.max(0,1-(performance.now()/1000-t.spawnTime)/5)),precision=Math.round(150*Math.max(0,1-h.error/.035));score+=calculateKillScore(base,t.headshot,reflex,precision,scoreMultiplier);eliminated++;recordEnemyElimination(t.headshot);}
     const bossHit=bossActive&&boss.enabled?applyBossShot(playerShotStart,direction,weapon==='sniper'?4:2):false;
     if(!bossHit)message.textContent=weapon==='sniper'?'SNIPER: '+hits.length+' ALVO(S) PERFURADO(S)':'SHOTGUN: '+hits.length+' ALVO(S) ATINGIDO(S)';
     if((weapon==='sniper'&&sniperAmmo===0)||(weapon==='shotgun'&&shotgunAmmo===0)){setRunWeapon('pistol');message.textContent+=' — VOLTANDO À PISTOLA';}updateHud();return;
@@ -1701,9 +1702,8 @@ function shoot() {
     const elapsed = Math.max(0, performance.now() / 1000 - best.spawnTime);
     const reflexBonus = Math.round(200 * Math.max(0, 1 - elapsed / 5));
     const precisionBonus = Math.round(150 * Math.max(0, 1 - bestError / 0.035));
-    const killValue = best.headshot ? base * 2.5 : base;
-    const reward = killValue + reflexBonus + precisionBonus;
-    score += Math.round(reward*scoreMultiplier); eliminated++;recordEnemyElimination(best.headshot);
+    const reward = calculateKillScore(base,best.headshot,reflexBonus,precisionBonus,scoreMultiplier);
+    score += reward; eliminated++;recordEnemyElimination(best.headshot);
     best.entity.enabled = true;
     if (best.headshot) {
       best.headJoint.setLocalEulerAngles(-65, 0, 18);
@@ -1794,7 +1794,7 @@ window.addEventListener('keydown', (event) => {
     if (coverMode === 'hold') beginCoverHold('keyboard'); else if (!event.repeat) toggleCover();
   }
   if (event.code === 'KeyR') reload();
-  if(event.code==='KeyQ'&&!event.repeat){event.preventDefault();cycleElementalAmmo();}
+  if(event.code==='KeyQ'&&!event.repeat&&active&&!bossBriefingOpen){event.preventDefault();cycleElementalAmmo();}
   
 });
 window.addEventListener('keyup', (event) => {
