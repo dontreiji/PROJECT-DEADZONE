@@ -778,6 +778,7 @@ const hydraModel=new pc.Entity('HYDRA five-headed root warden');boss.addChild(hy
 const hydraBark=material(new pc.Color(.12,.19,.075),.72,.42),hydraBarkLight=material(new pc.Color(.27,.34,.1),.66,.38);
 const hydraEye=material(new pc.Color(.45,1,.18),.14,1);hydraEye.emissive=new pc.Color(.2,1,.025);hydraEye.emissiveIntensity=2.8;
 const hydraMouth=material(new pc.Color(.18,.85,.22),.12,1);hydraMouth.emissive=new pc.Color(.08,.8,.12);hydraMouth.emissiveIntensity=2.2;
+const hydraBreathMat=material(new pc.Color(.22,1,.12),.1,1);hydraBreathMat.emissive=new pc.Color(.08,1,.025);hydraBreathMat.emissiveIntensity=2.5;
 const hydraBody=new pc.Entity('HYDRA ancient root trunk');hydraBody.addComponent('render',{type:'capsule',material:hydraBark});hydraBody.setLocalScale(1.35,1.7,1.05);hydraBody.setLocalEulerAngles(90,0,0);hydraBody.setLocalPosition(0,1.1,-.12);hydraModel.addChild(hydraBody);
 for(const side of [-1,1]){const rootLeg=new pc.Entity('HYDRA root limb');rootLeg.addComponent('render',{type:'capsule',material:hydraBarkLight});rootLeg.setLocalScale(.36,1.15,.38);rootLeg.setLocalPosition(side*.62,.52,-.12);rootLeg.setLocalEulerAngles(0,0,side*12);hydraModel.addChild(rootLeg);}
 for(let i=0;i<5;i++){
@@ -1863,15 +1864,19 @@ app.on('update', (dt: number) => {
   for(const j of hiddenJewels){if(j.collected)continue;j.phase+=dt;const visible=Math.sin(j.phase*2.2)>-.25;j.entity.enabled=visible;j.glow.enabled=visible;j.entity.setEulerAngles(0,j.phase*85,0);}
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
-    if(currentBossKind==='cerberus'){
-      if(cerberusEntering){cerberusEnterTime+=dt;const enter=Math.min(1,cerberusEnterTime/1.15),ease=enter*enter*(3-2*enter);boss.setPosition(0,-1.35*(1-ease),-16);cerberusHeadGroups.forEach((h,i)=>{if(h.root.enabled)h.root.setLocalEulerAngles(-12+Math.sin(cerberusEnterTime*9+i)*8,0,(i-1)*5);});if(cerberusEnterTime>=1.15){cerberusEntering=false;boss.setPosition(0,0,-16);cerberusHeadGroups.forEach(h=>h.root.setLocalEulerAngles(0,0,0));message.textContent='CERBERUS EMERGIU — TRÊS CABEÇAS, TRÊS PADRÕES DE ATAQUE!';}}
+    if(currentBossKind==='cerberus'||currentBossKind==='hydra'){
+      const activeHeads=currentBossKind==='hydra'?hydraHeadGroups:activeHeads;
+      const activeModel=currentBossKind==='hydra'?hydraModel:activeModel;
+      const activeBody=currentBossKind==='hydra'?hydraBody:activeBody;
+      const headSpacing=currentBossKind==='hydra'?.48:.72;
+      if(cerberusEntering){cerberusEnterTime+=dt;const enter=Math.min(1,cerberusEnterTime/1.15),ease=enter*enter*(3-2*enter);boss.setPosition(0,-1.35*(1-ease),-16);activeHeads.forEach((h,i)=>{if(h.root.enabled)h.root.setLocalEulerAngles(-12+Math.sin(cerberusEnterTime*9+i)*8,0,(i-1)*5);});if(cerberusEnterTime>=1.15){cerberusEntering=false;boss.setPosition(0,0,-16);activeHeads.forEach(h=>h.root.setLocalEulerAngles(0,0,0));message.textContent='CERBERUS EMERGIU — TRÊS CABEÇAS, TRÊS PADRÕES DE ATAQUE!';}}
       else if(cerberusTransforming){
         cerberusTransformTime+=dt;
         const t=Math.min(1,cerberusTransformTime/1.55),pulse=1+Math.sin(cerberusTransformTime*28)*.035;
-        cerberusModel.setLocalScale(.9+t*.1*pulse,.9+t*.1*pulse,.9+t*.1*pulse);
-        cerberusBody.setLocalEulerAngles(90,Math.sin(cerberusTransformTime*18)*12,0);
-        cerberusHeadGroups.forEach((h,i)=>{if(h.root.enabled)h.root.setLocalEulerAngles(-18-t*22+Math.sin(cerberusTransformTime*16+i)*8,(i-1)*8,0);});
-        if(cerberusTransformTime>=1.55){cerberusTransforming=false;cerberusModel.setLocalScale(1,1,1);cerberusBody.setLocalEulerAngles(90,0,0);bossPhase='idle';bossPhaseTime=0;message.textContent='FÚRIA ATIVA — ACERTE AS MANDÍBULAS QUANDO AS CABEÇAS ATACAREM!';}
+        activeModel.setLocalScale(.9+t*.1*pulse,.9+t*.1*pulse,.9+t*.1*pulse);
+        activeBody.setLocalEulerAngles(90,Math.sin(cerberusTransformTime*18)*12,0);
+        activeHeads.forEach((h,i)=>{if(h.root.enabled)h.root.setLocalEulerAngles(-18-t*22+Math.sin(cerberusTransformTime*16+i)*8,(i-1)*8,0);});
+        if(cerberusTransformTime>=1.55){cerberusTransforming=false;activeModel.setLocalScale(1,1,1);activeBody.setLocalEulerAngles(90,0,0);bossPhase='idle';bossPhaseTime=0;message.textContent='FÚRIA ATIVA — ACERTE AS MANDÍBULAS QUANDO AS CABEÇAS ATACAREM!';}
       }else{
         bossPhaseTime+=dt;
         const liveHeads=cerberusHeadGroups.filter(h=>h.root.enabled);
