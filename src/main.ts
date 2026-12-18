@@ -1696,9 +1696,9 @@ app.on('update', (dt: number) => {
           } else if (ai.phase === 'fire' && ai.timer > 0.58) {
             ai.phase = 'retreat'; ai.timer = 0;
             ai.origin = target.entity.getPosition().clone();
-            ai.destination = new pc.Vec3(ai.origin.x, 0, ai.origin.z - 0.72);
+            ai.destination = new pc.Vec3(ai.origin.x, 0, camera.getPosition().z - 4.55);
           } else if (ai.phase === 'retreat') {
-            const p = Math.min(1, ai.timer / 0.48);
+            const p = Math.min(1, ai.timer / 0.68);
             target.entity.setPosition(new pc.Vec3().lerp(ai.origin, ai.destination, p));
             target.entity.setEulerAngles(0, 0, 0);
             if (p >= 1) { ai.phase = 'advance'; ai.timer = 0; }
