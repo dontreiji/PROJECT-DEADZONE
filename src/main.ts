@@ -12,6 +12,9 @@ const sensitivityValue = document.querySelector<HTMLElement>('#sensitivityValue'
 const coverButton = document.querySelector<HTMLButtonElement>('#cover')!;
 const reloadButton = document.querySelector<HTMLButtonElement>('#reload')!;
 const reloadModeInput = document.querySelector<HTMLSelectElement>('#reloadMode')!;
+const ammoRack = document.querySelector<HTMLDivElement>('#ammoRack')!;
+const muzzleFlashOverlay = document.querySelector<HTMLDivElement>('#muzzleFlashOverlay')!;
+const appElement = document.querySelector<HTMLDivElement>('#app')!;
 
 const app = new pc.Application(canvas, {
   mouse: new pc.Mouse(canvas),
@@ -174,8 +177,36 @@ makeRoutePlaque('long', 1.55, gold, 3);
 
 // Combat AI state: enemies alternate between leaving cover, telegraphing, firing,
 // retreating and shifting to a new lane. The player remains on rails.
-type AIState = { phase: 'advance' | 'aim' | 'fire' | 'retreat' | 'reposition'; timer: number; origin: pc.Vec3; destination: pc.Vec3; attackCooldown: number; };
+type AIState = { phase: 'advance' | 'aim' | 'lock' | 'suppression' | 'fire' | 'retreat' | 'reposition'; timer: number; origin: pc.Vec3; destination: pc.Vec3; attackCooldown: number; };
 const aiStates = new Map<Target, AIState>();
+const lockWarnings = new Map<Target, HTMLDivElement>();
+function showLockWarning(target: Target) {
+  const marker = document.createElement('div');
+  marker.className = 'lock-warning';
+  appElement.appendChild(marker);
+  lockWarnings.set(target, marker);
+}
+function updateLockWarning(target: Target) {
+  const marker = lockWarnings.get(target);
+  if (!marker) return;
+  const screen = camera.camera!.worldToScreen(target.head.getPosition());
+  marker.style.left = `${screen.x}px`;
+  marker.style.top = `${screen.y}px`;
+}
+function clearLockWarning(target: Target) {
+  const marker = lockWarnings.get(target);
+  if (marker) marker.remove();
+  lockWarnings.delete(target);
+}
+function playPlayerShotFeedback() {
+  appElement.classList.remove('recoil');
+  muzzleFlashOverlay.classList.remove('flash');
+  void appElement.offsetWidth;
+  appElement.classList.add('recoil');
+  muzzleFlashOverlay.classList.add('flash');
+  window.setTimeout(() => appElement.classList.remove('recoil'), 140);
+  window.setTimeout(() => muzzleFlashOverlay.classList.remove('flash'), 130);
+}
 for (const target of targets) {
   if (target.civilian) continue;
   aiStates.set(target, { phase: 'advance', timer: 0, origin: target.entity.getPosition().clone(),
@@ -595,22 +626,46 @@ app.on('update', (dt: number) => {
           target.rightShoulder.setLocalEulerAngles(-48, 0, 0);
           target.rightElbow.setLocalEulerAngles(-18 + Math.sin(ai.timer * 8) * 3, 0, 0);
           if (ai.timer > (target.elite ? 1.25 : 0.9)) {
-            ai.phase = 'fire'; ai.timer = 0;
+            ai.timer = 0;
             target.rightElbow.setLocalEulerAngles(-12, 0, 0);
+            if (Math.random() < 0.46) {
+              // Suppression fire: tracer passes close to the player, but cannot deal damage.
+              ai.phase = 'suppression';
+            } else {
+              // A lethal shot is always preceded by a visible, shrinking lock-on marker.
+              ai.phase = 'lock';
+              showLockWarning(target);
+              updateLockWarning(target);
+            }
+          }
+        } else if (ai.phase === 'lock') {
+          updateLockWarning(target);
+          if (ai.timer >= (target.elite ? 1.45 : 1.2)) {
+            clearLockWarning(target);
             const muzzle = target.weapon.getPosition().clone().add(new pc.Vec3(0, 0, 0.42));
             spawnMuzzleFlash(muzzle);
             spawnTracer(muzzle, camera.getPosition().clone().add(new pc.Vec3(0, -0.1, 0)), enemyTracerMat, target.elite ? 0.045 : 0.028, 0.16);
             if (!inCover) {
               lives--;
-              message.textContent = target.elite ? 'ELITE ABRIU FOGO — VOCÊ FOI ATINGIDO!' : 'INIMIGO ABRIU FOGO — VOCÊ FOI ATINGIDO!';
+              message.textContent = target.elite ? 'DISPARO DE ELITE — VOCÊ FOI ATINGIDO!' : 'DISPARO INIMIGO — VOCÊ FOI ATINGIDO!';
               if (lives <= 0) {
                 lives = 0; active = false; document.exitPointerLock?.();
                 message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score;
               }
               updateHud();
             } else {
-              message.textContent = 'DISPARO INIMIGO BLOQUEADO PELA COBERTURA';
+              message.textContent = 'DISPARO BLOQUEADO PELA COBERTURA!';
             }
+            ai.phase = 'fire'; ai.timer = 0;
+          }
+        } else if (ai.phase === 'suppression') {
+          if (ai.timer >= 0.2) {
+            const muzzle = target.weapon.getPosition().clone().add(new pc.Vec3(0, 0, 0.42));
+            const nearMiss = camera.getPosition().clone().add(new pc.Vec3((Math.random() - 0.5) * 1.15, (Math.random() - 0.5) * 0.8, -0.15));
+            spawnMuzzleFlash(muzzle);
+            spawnTracer(muzzle, nearMiss, enemyTracerMat, target.elite ? 0.04 : 0.026, 0.18);
+            message.textContent = 'TIROS DE SUPRESSÃO — PROCURE COBERTURA!';
+            ai.phase = 'fire'; ai.timer = 0;
           }
         } else if (ai.phase === 'fire' && ai.timer > 0.35) {
           target.rightShoulder.setLocalEulerAngles(0, 0, 0);
@@ -631,7 +686,7 @@ app.on('update', (dt: number) => {
 
       }
     }
-    if (target.alive || !target.entity.enabled) continue;
+    if (target.alive || !target.entity.enabled) { if (!target.alive) clearLockWarning(target); continue; }
     target.deathTime += dt;
     const t = Math.min(target.deathTime, 1.15);
     const fall = target.headshot ? 1 : 0.72;
