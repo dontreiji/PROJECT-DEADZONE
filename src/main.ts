@@ -50,21 +50,19 @@ const app = new pc.Application(canvas, {
 });
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
-app.scene.ambientLight = new pc.Color(0.62, 0.66, 0.7);
-app.scene.gammaCorrection = pc.GAMMA_SRGB;
-app.scene.toneMapping = pc.TONEMAP_ACES;
+app.scene.ambientLight = new pc.Color(0.72, 0.74, 0.76);
 app.scene.exposure = 1.28;
 app.start();
 
 // Three-point lighting: neutral key, cool fill and a broad forward wash.
 // This replaces the old ambient-only look that crushed shadows and flattened forms.
-function addSceneLight(name:string,type:number,color:pc.Color,intensity:number,position:pc.Vec3,angles:pc.Vec3,range=30,shadows=false){
+function addSceneLight(name:string,type:'directional'|'point',color:pc.Color,intensity:number,position:pc.Vec3,angles:pc.Vec3,range=30,shadows=false){
  const e=new pc.Entity(name);e.addComponent('light',{type,color,intensity,range,castShadows:shadows,shadowResolution:1024});
  e.setPosition(position);e.setEulerAngles(angles.x,angles.y,angles.z);app.root.addChild(e);return e;
 }
-const keyLight=addSceneLight('Warm cinematic key light',pc.LIGHTTYPE_DIRECTIONAL,new pc.Color(1,.91,.78),2.15,new pc.Vec3(0,8,4),new pc.Vec3(38,-24,0),30,true);
-const fillLight=addSceneLight('Cool soft fill light',pc.LIGHTTYPE_DIRECTIONAL,new pc.Color(.62,.78,1),.82,new pc.Vec3(0,5,0),new pc.Vec3(18,145,0));
-const stageWash=addSceneLight('Forward stage wash',pc.LIGHTTYPE_POINT,new pc.Color(.62,.78,1),1.25,new pc.Vec3(0,3.8,-10),new pc.Vec3(0,0,0),26,false);
+const keyLight=addSceneLight('Warm cinematic key light','directional',new pc.Color(1,.91,.78),2.15,new pc.Vec3(0,8,4),new pc.Vec3(38,-24,0),30,true);
+const fillLight=addSceneLight('Cool soft fill light',pc.LIGHTTYPE_DIRECTIONAL,new pc.Color(.72,.84,1),1.05,new pc.Vec3(0,5,0),new pc.Vec3(18,145,0));
+const stageWash=addSceneLight('Forward stage wash','point',new pc.Color(.72,.84,1),1.65,new pc.Vec3(0,3.8,-10),new pc.Vec3(0,0,0),26,false);
 
 const camera = new pc.Entity('Camera');
 camera.addComponent('camera', { clearColor: new pc.Color(0.035, 0.055, 0.07), fov: 68 });
@@ -134,15 +132,15 @@ function animateFirstPersonRig(dt:number){
 
 function material(color: pc.Color, metalness = 0, gloss = 0.35) {
   const m = new pc.StandardMaterial();
-  m.diffuse = color; m.metalness = metalness; m.shininess = gloss * 100;
+  m.diffuse = color; m.metalness = Math.min(metalness, 0.32); m.shininess = Math.max(gloss * 100, 38);
   m.useMetalness = true;
   // Small ambient lift keeps dark surfaces readable without making them glow.
-  m.emissive = new pc.Color(color.r*.035,color.g*.035,color.b*.035);
+  m.emissive = new pc.Color(color.r*.055,color.g*.055,color.b*.055);
   m.update();
   return m;
 }
-const concrete = material(new pc.Color(0.34, 0.38, 0.4),0.08,0.42);
-const wallMat = material(new pc.Color(0.22, 0.27, 0.31),0.12,0.48);
+const concrete = material(new pc.Color(0.43, 0.47, 0.49),0.04,0.42);
+const wallMat = material(new pc.Color(0.31, 0.36, 0.4),0.06,0.48);
 
 function createFabricTexture(){
  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
