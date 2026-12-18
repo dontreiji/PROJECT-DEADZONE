@@ -313,6 +313,7 @@ function startBoss() {
 type AudioContextWithWebkit = Window & { webkitAudioContext?: typeof AudioContext };
 let musicContext: AudioContext | null = null;
 let musicMaster: GainNode | null = null;
+let sfxMaster: GainNode | null = null;
 let musicCompressor: DynamicsCompressorNode | null = null;
 let musicNoise: AudioBuffer | null = null;
 let musicEnabled = localStorage.getItem('deadzoneMusicEnabled') !== 'false';
@@ -331,6 +332,9 @@ function initProceduralMusic() {
   if (!AudioCtor) { musicToggle.textContent = 'ÁUDIO INDISPONÍVEL'; musicToggle.disabled = true; return; }
   musicContext = new AudioCtor();
   musicMaster = musicContext.createGain();
+  sfxMaster = musicContext.createGain();
+  sfxMaster.gain.value = 0.62;
+  sfxMaster.connect(musicContext.destination);
   musicCompressor = musicContext.createDynamicsCompressor();
   musicCompressor.threshold.value = -18;
   musicCompressor.knee.value = 18;
@@ -408,8 +412,76 @@ function musicImpact(time: number, frequency: number, intensity: number) {
   musicTone(time, frequency, 0.16, 'square', 0.035 * intensity, 1800);
   musicTone(time + 0.012, frequency * 1.5, 0.11, 'triangle', 0.018 * intensity, 2600);
 }
+function playEnemyWeaponSound(target: Target) {
+  if (!musicContext || !sfxMaster || !musicNoise || musicContext.state !== 'running') return;
+  const now = musicContext.currentTime;
+  const elite = target.elite;
+  const variant = elite ? 2 : Math.floor(Math.random() * 3);
+  const duration = variant === 2 ? 0.24 : 0.13 + Math.random() * 0.045;
+  const source = musicContext.createBufferSource();
+  const filter = musicContext.createBiquadFilter();
+  const noiseGain = musicContext.createGain();
+  source.buffer = musicNoise;
+  filter.type = variant === 2 ? 'lowpass' : 'bandpass';
+  filter.frequency.setValueAtTime(variant === 2 ? 1900 : 3600 + variant * 850, now);
+  filter.frequency.exponentialRampToValueAtTime(variant === 2 ? 420 : 900, now + duration);
+  filter.Q.value = variant === 2 ? 0.8 : 1.1;
+  noiseGain.gain.setValueAtTime(0.0001, now);
+  noiseGain.gain.exponentialRampToValueAtTime(variant === 2 ? 0.48 : 0.27, now + 0.004);
+  noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  source.connect(filter); filter.connect(noiseGain); noiseGain.connect(sfxMaster);
+  source.start(now); source.stop(now + duration);
+  const body = musicContext.createOscillator();
+  const bodyGain = musicContext.createGain();
+  body.type = variant === 2 ? 'sawtooth' : 'triangle';
+  const base = variant === 2 ? 78 : variant === 1 ? 112 : 94;
+  body.frequency.setValueAtTime(base * (0.94 + Math.random() * 0.12), now);
+  body.frequency.exponentialRampToValueAtTime(base * 0.48, now + duration * 0.72);
+  bodyGain.gain.setValueAtTime(0.0001, now);
+  bodyGain.gain.exponentialRampToValueAtTime(variant === 2 ? 0.18 : 0.10, now + 0.006);
+  bodyGain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+  body.connect(bodyGain); bodyGain.connect(sfxMaster);
+  body.start(now); body.stop(now + duration + 0.01);
+}
+function speakActionCallout() {
+  if (!('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  const call = new SpeechSynthesisUtterance('Action!');
+  call.lang = 'en-US';
+  call.rate = 1.08;
+  call.pitch = 0.72;
+  call.volume = 0.95;
+  window.speechSynthesis.speak(call);
+}
 function scheduleMusicStep(time: number, step: number, bpm: number, intensity: number, bossMode: boolean) {
   const beat = step % 16;
+  if (bossMode) {
+    // TITAN-01 has its own sinister motif: chromatic minor-second/tritone movement,
+    // distorted low ostinato and metallic dissonant stabs, not merely a faster combat loop.
+    const root = 38.89; // D#1
+    const darkPattern = [0, 0, 1, 0, 6, 0, 7, 6, 0, 1, 0, 8, 7, 6, 1, 0];
+    const semitones = [0, 1, 6, 7, 8, 13, 6, 1, 0, 8, 7, 13, 6, 1, 0, 7];
+    const note = darkPattern[beat];
+    const sixteenth = 60 / bpm / 4;
+    if (beat % 4 === 0) musicKick(time, 1.08);
+    if (beat === 4 || beat === 12) musicNoiseHit(time, 0.28, 0.25, 520, 1.4);
+    if (beat % 2 === 1) musicNoiseHit(time, 0.055, 0.065, 4800, 0.8);
+    if (beat % 2 === 0 || beat === 7 || beat === 15) {
+      const freq = root * Math.pow(2, semitones[(note + Math.floor(step / 16)) % 16] / 12);
+      musicBass(time, freq, sixteenth * (beat % 4 === 0 ? 3.5 : 2.0), 1.18, true);
+      musicTone(time, freq * 2.015, sixteenth * 2.6, 'sawtooth', 0.045, 720);
+    }
+    if (beat === 0 || beat === 8) {
+      musicTone(time, root * 8, 0.42, 'sawtooth', 0.038, 1250);
+      musicTone(time + 0.018, root * 8.49, 0.36, 'square', 0.022, 1800);
+      musicTone(time, root * 3, 0.5, 'triangle', 0.075, 320);
+    }
+    if (beat === 6 || beat === 14) {
+      musicNoiseHit(time, 0.34, 0.16, 1250, 2.2);
+      musicTone(time, 29.14, 0.32, 'sine', 0.18, 130);
+    }
+    return;
+  }
   const bar = Math.floor(step / 16);
   const rootNotes = [55, 55, 65.41, 73.42, 55, 82.41, 73.42, 65.41];
   const root = rootNotes[(bar + (bossMode ? 2 : 0)) % rootNotes.length];
@@ -809,6 +881,7 @@ app.on('update', (dt: number) => {
         t.spawning = true;
       });
       message.textContent = 'NOVO PONTO DE COMBATE — ELIMINE AS AMEAÇAS';
+      speakActionCallout();
       updateHud();
     }
   }
@@ -870,6 +943,7 @@ app.on('update', (dt: number) => {
             clearLockWarning(target);
             const muzzle = target.weapon.getPosition().clone().add(new pc.Vec3(0, 0, 0.42));
             spawnMuzzleFlash(muzzle);
+            playEnemyWeaponSound(target);
             spawnTracer(muzzle, camera.getPosition().clone().add(new pc.Vec3(0, -0.1, 0)), enemyTracerMat, target.elite ? 0.045 : 0.028, 0.16);
             if (!inCover) {
               lives--;
@@ -889,6 +963,7 @@ app.on('update', (dt: number) => {
             const muzzle = target.weapon.getPosition().clone().add(new pc.Vec3(0, 0, 0.42));
             const nearMiss = camera.getPosition().clone().add(new pc.Vec3((Math.random() - 0.5) * 1.15, (Math.random() - 0.5) * 0.8, -0.15));
             spawnMuzzleFlash(muzzle);
+            playEnemyWeaponSound(target);
             spawnTracer(muzzle, nearMiss, enemyTracerMat, target.elite ? 0.04 : 0.026, 0.18);
             message.textContent = 'TIROS DE SUPRESSÃO — PROCURE COBERTURA!';
             ai.phase = 'fire'; ai.timer = 0;
