@@ -559,9 +559,9 @@ function chooseRoute(route: 'short' | 'long') {
   waitingForRoute = false;
   selectedRoute = route;
   routePlaques.forEach(p => { p.entity.enabled = false; });
-  railMoving = true;
   coverHeld = false;
   setCoverState(true);
+  railMoving = true;
   railProgress = 0;
   railFromZ = camera.getPosition().z;
   if (route === 'long') {
@@ -716,7 +716,7 @@ window.addEventListener('pointerup', endCoverHold);
 window.addEventListener('pointercancel', endCoverHold);
 reloadButton.addEventListener('click', reload);
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
-startButton.addEventListener('click', () => { void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(0, 0.95, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 
