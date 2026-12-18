@@ -1,5 +1,5 @@
 import * as pc from 'playcanvas';
-import { clampFrameDelta, countRemainingThreats, calculateRunGold, nextStageNumber } from './gameRules';
+import { clampFrameDelta, countRemainingThreats, calculateRunGold, nextStageNumber, applyBossDamage, isThreatStalled } from './gameRules';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const stats = document.querySelector<HTMLDivElement>('#stats')!;
@@ -374,6 +374,7 @@ type Target = {
   deathVelocity: pc.Vec3; deathAngularVelocity: pc.Vec3; jointPose: number[]; jointVelocity: number[]; civilianRunElapsed:number; civilianExited:boolean;
 };
 const targets: Target[] = [];
+const threatWatchdog = new Map<Target, { position: pc.Vec3; stationarySeconds: number }>();
 const rescuedCivilians = new Set<Target>();
 function makeLimb(parent: pc.Entity, name: string, y: number, length: number, mat: pc.StandardMaterial, width = 0.16) {
   const part = new pc.Entity(name);
@@ -1310,7 +1311,7 @@ function shoot() {
     const bodyVec = bodyPos.clone().sub(camera.getPosition());
     const bodyAlign = bodyVec.normalize().dot(direction);
     if (weakAlign > 0.986 && bossPhase === 'vulnerable') {
-      bossHP = Math.max(0,bossHP-bossDamage);
+      bossHP = applyBossDamage(bossHP,bossDamage,bossPhase);
       bossHealthFill.style.width = `${Math.max(0,bossHP/14)*100}%`; bossHealthText.textContent = `${bossHP} / 14`;
       const hitScore = 350 * scoreMultiplier;
       score += hitScore;
@@ -1588,6 +1589,26 @@ app.on('update', (dt: number) => {
     showBuffSelection(1,()=>{runBuffs.add('segment1-picked');completeMedicRescue();showBossBriefing();});
   }
   for (const target of targets) {
+    // Watchdog: recover a living hostile that remains stationary for too long.
+    if(active && target.alive && !target.civilian && target.group===currentGroup && target.entity.enabled &&
+       !target.spawning && !railMoving && !waitingForRoute) {
+      const position=target.entity.getPosition();
+      const watch=threatWatchdog.get(target);
+      if(!watch) threatWatchdog.set(target,{position:position.clone(),stationarySeconds:0});
+      else {
+        const moved=position.distance(watch.position);
+        if(moved>0.025){watch.position.copy(position);watch.stationarySeconds=0;}
+        else watch.stationarySeconds+=dt;
+        const ai=aiStates.get(target);
+        if(isThreatStalled(watch.stationarySeconds) && ai && ai.phase!=='lock' && ai.phase!=='throw') {
+          const recovered=new pc.Vec3(pc.math.clamp(position.x,-3.4,3.4),0,camera.getPosition().z-9.5);
+          target.entity.setPosition(recovered);watch.position.copy(recovered);watch.stationarySeconds=0;
+          ai.phase='advance';ai.timer=0;ai.attackCooldown=1.0;
+          clearLockWarning(target);
+          message.textContent='AMEAÇA SEM PROGRESSO — INIMIGO RECUPERADO PELO SISTEMA DE SEGURANÇA';
+        }
+      }
+    }
     // Recover any live encounter enemy that became disabled without a spawn animation.
     if(active&&target.alive&&!target.civilian&&target.group===currentGroup&&!target.entity.enabled&&!target.spawning&&!railMoving&&!waitingForRoute){
       const p=target.entity.getPosition();target.entity.setPosition(pc.math.clamp(p.x,-3.4,3.4),0,camera.getPosition().z-9.5);target.entity.enabled=true;
