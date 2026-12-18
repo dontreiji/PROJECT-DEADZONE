@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { damageBossForm,  describe, expect, it } from 'vitest';
 import {
   calculateRunGold,
   applyBossDamage,
@@ -75,5 +75,31 @@ describe('enemy progress watchdog', () => {
     expect(isThreatStalled(6.99)).toBe(false);
     expect(isThreatStalled(7)).toBe(true);
     expect(isThreatStalled(Number.NaN)).toBe(false);
+  });
+});
+
+
+describe('multi-form boss progression', () => {
+  it('switches to a fresh health bar when a form is defeated', () => {
+    const result = damageBossForm([
+      { name: 'armored', hp: 1, maxHp: 10 },
+      { name: 'enraged', hp: 0, maxHp: 16 }
+    ], 0, 2);
+    expect(result.transitioned).toBe(true);
+    expect(result.defeated).toBe(false);
+    expect(result.activeIndex).toBe(1);
+    expect(result.forms[1].hp).toBe(16);
+  });
+
+  it('only ends the boss after its final form is defeated', () => {
+    const result = damageBossForm([{ name: 'final', hp: 2, maxHp: 12 }], 0, 5);
+    expect(result.defeated).toBe(true);
+    expect(result.forms[0].hp).toBe(0);
+  });
+
+  it('rejects invalid damage without changing the active form', () => {
+    const result = damageBossForm([{ name: 'base', hp: 5, maxHp: 10 }], 0, -3);
+    expect(result.forms[0].hp).toBe(5);
+    expect(result.transitioned).toBe(false);
   });
 });
