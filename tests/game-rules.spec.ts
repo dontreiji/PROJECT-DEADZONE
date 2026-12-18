@@ -8,6 +8,9 @@ import {
   countRemainingThreats,
   nextStageNumber,
   type ThreatState,
+  normalizeBossProgress,
+  bossForStage,
+  normalizeAchievements,
 } from '../src/gameRules';
 
 describe('encounter progression rules', () => {
@@ -102,5 +105,26 @@ describe('multi-form boss progression', () => {
     const result = damageBossForm([{ name: 'base', hp: 5, maxHp: 10 }], 0, -3);
     expect(result.forms[0].hp).toBe(5);
     expect(result.transitioned).toBe(false);
+  });
+});
+
+
+describe('boss unlock and achievement persistence', () => {
+  it('unlocks only defeated known bosses and their known relics', () => {
+    expect(normalizeBossProgress({ defeated: ['cerberus','hydra','titan','cerberus'], abilities: ['cerberus_hunt','unknown'] })).toEqual({
+      defeated: ['cerberus','titan'], abilities: ['cerberus_hunt']
+    });
+  });
+
+  it('uses the chosen unlocked boss first and alternates on the next stage', () => {
+    expect(bossForStage(1,'titan',['titan','cerberus'])).toBe('titan');
+    expect(bossForStage(2,'titan',['titan','cerberus'])).toBe('cerberus');
+    expect(bossForStage(1,'titan',['cerberus'])).toBe('cerberus');
+  });
+
+  it('filters duplicate and unknown achievement identifiers', () => {
+    expect(normalizeAchievements({ unlocked:['first_blood','first_blood','fake','titan_slayer'] })).toEqual({
+      unlocked:['first_blood','titan_slayer']
+    });
   });
 });
