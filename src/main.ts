@@ -1695,13 +1695,13 @@ if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostna
   devPanel.innerHTML='<strong style="display:block;font-size:10px;letter-spacing:2px;margin-bottom:8px">DEV ONLY // BOSS TEST ARENA</strong><button type="button" data-boss="cerberus">TESTAR CERBERUS DIRETO</button><button type="button" data-boss="titan">TESTAR TITAN-01 DIRETO</button><small style="display:block;margin-top:6px;font-size:9px">Disponível somente no servidor local de desenvolvimento. Não incluído no build público.</small>';
   document.querySelector('#panel')?.appendChild(devPanel);
   devPanel.querySelectorAll<HTMLButtonElement>('button[data-boss]').forEach(button=>button.addEventListener('click',()=>{
-    const kind=button.dataset.boss as BossId;developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;bossBriefingOpen=false;bossActive=false;active=false;deploymentActive=false;deploymentOverlay.style.display='none';intro.style.display='none';applyRandomEnvironment();void startProceduralMusic();void showBossBriefing();
+    const kind=button.dataset.boss as BossId;developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;bossBriefingOpen=false;bossActive=false;deploymentActive=false;deploymentOverlay.style.display='none';targets.forEach(t=>{t.alive=false;t.entity.enabled=false;});active=true;inCover=false;coverHeld=false;coverHoldSource=null;camera.setPosition(0,1.65,5.8);camera.setEulerAngles(pitch,yaw,0);intro.style.display='none';applyRandomEnvironment();void startProceduralMusic();void showBossBriefing();
   }));
 }
 if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
   (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void; forceCerberusEncounter: () => void; forceBossEncounter: (kind:BossId) => void; damageCerberusHead: (index:number) => void } }).__DEADZONE_TEST__ = {
     forceRunEnd: () => showRunEnd(),
-    forceBossEncounter: (kind:BossId) => { developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;void showBossBriefing(); },
+    forceBossEncounter: (kind:BossId) => { developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;targets.forEach(t=>{t.alive=false;t.entity.enabled=false;});active=true;void showBossBriefing(); },
     forceCerberusEncounter: () => { developerTestMode=true;developerBossOverride='cerberus';currentBossKind='cerberus';bossBriefingShown=false;void showBossBriefing(); },
     damageCerberusHead: (index:number) => {
       const head=cerberusHeadGroups[index];if(!head||!head.root.enabled)return;
