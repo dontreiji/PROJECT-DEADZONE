@@ -149,6 +149,67 @@ function makeRoutePlaque(route: 'short' | 'long', x: number, mat: pc.StandardMat
 makeRoutePlaque('short', -1.55, green, 1);
 makeRoutePlaque('long', 1.55, gold, 3);
 
+
+// Combat AI state: enemies alternate between leaving cover, telegraphing, firing,
+// retreating and shifting to a new lane. The player remains on rails.
+type AIState = { phase: 'advance' | 'aim' | 'fire' | 'retreat' | 'reposition'; timer: number; origin: pc.Vec3; destination: pc.Vec3; attackCooldown: number; };
+const aiStates = new Map<Target, AIState>();
+for (const target of targets) {
+  if (target.civilian) continue;
+  aiStates.set(target, { phase: 'advance', timer: 0, origin: target.entity.getPosition().clone(),
+    destination: target.entity.getPosition().clone(), attackCooldown: 1.8 + Math.random() * 1.5 });
+}
+const boss = new pc.Entity('TITAN-01');
+boss.enabled = false;
+app.root.addChild(boss);
+const bossArmor = material(new pc.Color(0.18, 0.23, 0.27), 0.7, 0.8);
+const bossDark = material(new pc.Color(0.07, 0.09, 0.11), 0.55);
+const bossRed = material(new pc.Color(1, 0.025, 0.015), 0.25, 1);
+const bossCoreGlow = new pc.Entity('TITAN-01 exposed red weak point');
+bossCoreGlow.addComponent('render', { type: 'sphere', material: bossRed });
+bossCoreGlow.setLocalScale(0.42, 0.42, 0.22);
+bossCoreGlow.setLocalPosition(0, 1.95, 0.53);
+boss.addChild(bossCoreGlow);
+const bossBody = new pc.Entity('TITAN-01 armored torso');
+bossBody.addComponent('render', { type: 'box', material: bossArmor });
+bossBody.setLocalScale(1.65, 2.05, 0.9);
+bossBody.setLocalPosition(0, 1.8, 0);
+boss.addChild(bossBody);
+const bossHead = new pc.Entity('TITAN-01 head');
+bossHead.addComponent('render', { type: 'box', material: bossDark });
+bossHead.setLocalScale(0.75, 0.62, 0.7);
+bossHead.setLocalPosition(0, 3.12, 0);
+boss.addChild(bossHead);
+for (const side of [-1, 1]) {
+  const shoulder = new pc.Entity('TITAN shoulder');
+  shoulder.addComponent('render', { type: 'box', material: bossArmor });
+  shoulder.setLocalScale(0.72, 0.78, 0.82);
+  shoulder.setLocalPosition(side * 1.05, 2.35, 0);
+  boss.addChild(shoulder);
+  const arm = new pc.Entity('TITAN arm');
+  arm.addComponent('render', { type: 'capsule', material: bossDark });
+  arm.setLocalScale(0.42, 1.25, 0.42);
+  arm.setLocalPosition(side * 1.2, 1.45, 0.05);
+  boss.addChild(arm);
+  const leg = new pc.Entity('TITAN leg');
+  leg.addComponent('render', { type: 'capsule', material: bossDark });
+  leg.setLocalScale(0.55, 1.15, 0.58);
+  leg.setLocalPosition(side * 0.48, 0.45, 0);
+  boss.addChild(leg);
+}
+let bossActive = false, bossHP = 14, bossClock = 0, bossAttackClock = 2.5, bossAttackPhase = 0;
+let bossMoveFrom = new pc.Vec3(0, 0, -16), bossMoveTo = new pc.Vec3(2.2, 0, -15.2), bossMoveTime = 0;
+function startBoss() {
+  if (bossActive) return;
+  bossActive = true; boss.enabled = true; bossHP = 14;
+  boss.setPosition(0, 0, -16);
+  bossMoveFrom = new pc.Vec3(0, 0, -16);
+  bossMoveTo = new pc.Vec3(2.25, 0, -14.9);
+  bossMoveTime = 0;
+  bossClock = 0; bossAttackClock = 2.2; bossAttackPhase = 0;
+  message.textContent = 'ALERTA — TITAN-01 DETECTADO! ACERTE O NÚCLEO VERMELHO!';
+}
+
 let lives = 3, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
 let reloading = false;
 let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6;
@@ -174,7 +235,7 @@ let yaw = 0;
 let pitch = 0.8;
 const maxPitch = 32;
 function updateHud() {
-  stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7<br>PONTUAÇÃO: ${score}<br>MUNIÇÃO: ${ammo} / ∞`;
+  stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7${bossActive ? `<br>TITAN-01: ${bossHP}/14` : ''}<br>PONTUAÇÃO: ${score}<br>MUNIÇÃO: ${ammo} / ∞`;
   coverButton.textContent = inCover ? 'SAIR DO COVER [ESPAÇO]' : 'ENTRAR EM COVER [ESPAÇO]';
 }
 function toggleCover() {
@@ -240,6 +301,44 @@ function shoot() {
     return;
   }
   let best: Target | null = null, bestZone: 'head' | 'body' | null = null, bestError = Infinity;
+  if (active && bossActive && boss.enabled) {
+    bossClock += dt;
+    bossMoveTime += dt;
+    const moveT = Math.min(1, bossMoveTime / 2.1);
+    const smooth = moveT * moveT * (3 - 2 * moveT);
+    boss.setPosition(new pc.Vec3().lerp(bossMoveFrom, bossMoveTo, smooth));
+    boss.setEulerAngles(0, Math.sin(bossClock * 2.2) * 18, Math.sin(bossClock * 3.1) * 5);
+    bossCoreGlow.setLocalScale(0.42 + Math.sin(bossClock * 8) * 0.045, 0.42 + Math.sin(bossClock * 8) * 0.045, 0.22);
+    if (moveT >= 1) {
+      bossMoveFrom = bossMoveTo.clone();
+      const nextX = bossMoveTo.x > 0 ? -2.35 : 2.35;
+      bossMoveTo = new pc.Vec3(nextX, 0, -14.5 - Math.random() * 1.8);
+      bossMoveTime = 0;
+    }
+    bossAttackClock -= dt;
+    if (bossAttackClock <= 0) {
+      bossAttackPhase++;
+      if (bossAttackPhase % 2 === 1) {
+        bossArmor.diffuse = new pc.Color(0.85, 0.28, 0.08); bossArmor.update();
+        message.textContent = 'TITAN-01 ESTÁ MIRANDO — ENTRE EM COVER!';
+        bossAttackClock = 1.15;
+      } else {
+        bossArmor.diffuse = new pc.Color(0.18, 0.23, 0.27); bossArmor.update();
+        if (!inCover) {
+          lives--;
+          message.textContent = 'TITAN-01 ATACOU! VOCÊ FOI ATINGIDO!';
+          if (lives <= 0) {
+            lives = 0; active = false; document.exitPointerLock?.();
+            message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score;
+          }
+          updateHud();
+        } else {
+          message.textContent = 'ATAQUE BLOQUEADO PELO COVER!';
+        }
+        bossAttackClock = 2.4;
+      }
+    }
+  }
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
     const headPos = target.head.getPosition();
@@ -251,6 +350,33 @@ function shoot() {
       if (alignment > zone.threshold && (1 - alignment) < bestError) {
         best = target; bestZone = zone.name; bestError = 1 - alignment;
       }
+    }
+  }
+  if (bossActive && boss.enabled) {
+    const weakPos = bossCoreGlow.getPosition();
+    const bodyPos = bossBody.getPosition();
+    const weakVec = weakPos.clone().sub(camera.getPosition());
+    const weakAlign = weakVec.normalize().dot(direction);
+    const bodyVec = bodyPos.clone().sub(camera.getPosition());
+    const bodyAlign = bodyVec.normalize().dot(direction);
+    if (weakAlign > 0.986) {
+      bossHP--;
+      const hitScore = 350;
+      score += hitScore;
+      bossCoreGlow.setLocalScale(0.55, 0.55, 0.3);
+      message.textContent = `NÚCLEO EXPOSTO ATINGIDO! TITAN-01: ${bossHP}/14 · +${hitScore}`;
+      updateHud();
+      if (bossHP <= 0) {
+        bossActive = false; boss.enabled = false; active = false;
+        score += 2500;
+        message.textContent = 'TITAN-01 DESTRUÍDO — OPERAÇÃO CONCLUÍDA · BÔNUS +2500 · PONTUAÇÃO: ' + score;
+        document.exitPointerLock?.();
+      }
+      return;
+    }
+    if (bodyAlign > 0.972) {
+      message.textContent = 'BLINDAGEM REFORÇADA — MIRE NO NÚCLEO VERMELHO!';
+      return;
     }
   }
   if (best && bestZone) {
@@ -330,10 +456,9 @@ app.on('update', (dt: number) => {
     routePlaques.forEach(p => { p.entity.enabled = true; });
     message.textContent = 'ATIRE NA PLACA VERDE: ROTA CURTA | DOURADA: ROTA LONGA';
   }
-  if (active && !railMoving && currentGroup === 1 && targets.filter(t => t.group === 1 && !t.civilian).every(t => !t.alive)) {
-    active = false;
-    message.textContent = 'OPERAÇÃO CONCLUÍDA — PONTUAÇÃO: ' + score;
-    document.exitPointerLock?.();
+  if (active && !railMoving && currentGroup === 1 && !bossActive && !boss.enabled &&
+      targets.filter(t => t.group === 1 && !t.civilian).every(t => !t.alive)) {
+    startBoss();
   }
   for (const target of targets) {
     if (target.spawning && target.alive && currentGroup === 1 && !railMoving) {
@@ -351,6 +476,53 @@ app.on('update', (dt: number) => {
         const easedSpawn = progress * progress * (3 - 2 * progress);
         target.entity.setPosition(new pc.Vec3().lerp(target.spawnFrom, target.spawnTo, easedSpawn));
         if (progress >= 1) target.spawning = false;
+      }
+    }
+    if (target.alive && target.entity.enabled && !target.civilian && !target.spawning && active && !railMoving && !waitingForRoute) {
+      const ai = aiStates.get(target);
+      if (ai) {
+        ai.timer += dt;
+        const pos = target.entity.getPosition();
+        if (ai.phase === 'advance') {
+          const goal = new pc.Vec3(pc.math.clamp(pos.x * 0.45, -2.4, 2.4), 0, pos.z + 0.75);
+          target.entity.setPosition(new pc.Vec3(pos.x + (goal.x - pos.x) * Math.min(1, dt * 1.5), 0, pos.z + Math.min(0.75, dt * 0.9)));
+          if (ai.timer > 0.9) { ai.phase = 'aim'; ai.timer = 0; }
+        } else if (ai.phase === 'aim') {
+          target.torso.setLocalEulerAngles(-5, Math.sin(ai.timer * 5) * 5, 0);
+          if (ai.timer > (target.elite ? 1.25 : 0.9)) {
+            ai.phase = 'fire'; ai.timer = 0;
+            target.torso.setLocalEulerAngles(0, 0, 0);
+            if (!inCover) {
+              lives--;
+              message.textContent = target.elite ? 'ELITE ABRIU FOGO — VOCÊ FOI ATINGIDO!' : 'INIMIGO ATIROU — VOCÊ FOI ATINGIDO!';
+              if (lives <= 0) {
+                lives = 0; active = false; document.exitPointerLock?.();
+                message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score;
+              }
+              updateHud();
+            } else {
+              message.textContent = 'DISPARO INIMIGO BLOQUEADO PELA COBERTURA';
+            }
+          }
+        } else if (ai.phase === 'fire' && ai.timer > 0.35) {
+          ai.phase = 'retreat'; ai.timer = 0; ai.origin = target.entity.getPosition().clone();
+          ai.destination = new pc.Vec3(ai.origin.x + (ai.origin.x > 0 ? -0.7 : 0.7), 0, ai.origin.z - 0.6);
+        } else if (ai.phase === 'retreat') {
+          const p = Math.min(1, ai.timer / 0.7);
+          target.entity.setPosition(new pc.Vec3(ai.origin.x + (ai.destination.x - ai.origin.x) * p, 0,
+            ai.origin.z + (ai.destination.z - ai.origin.z) * p));
+          if (p >= 1) { ai.phase = 'reposition'; ai.timer = 0; }
+        } else if (ai.phase === 'reposition' && ai.timer > 0.65) {
+          ai.phase = 'advance'; ai.timer = 0;
+          const nowPos = target.entity.getPosition();
+          target.entity.setPosition(nowPos.x, 0, nowPos.z);
+        }
+        if (ai.phase === 'aim') {
+          const pulse = 0.5 + Math.sin(ai.timer * 12) * 0.5;
+          target.torso.render!.material = pulse > 0.45 ? gold : red;
+        } else {
+          target.torso.render!.material = target.elite ? gold : red;
+        }
       }
     }
     if (target.alive || !target.entity.enabled) continue;
