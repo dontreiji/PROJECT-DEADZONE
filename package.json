@@ -1,0 +1,9 @@
+{
+  "name": "project-deadzone",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "vite", "build": "tsc -b && vite build", "preview": "vite preview" },
+  "dependencies": { "playcanvas": "^2.5.0" },
+  "devDependencies": { "typescript": "^5.7.3", "vite": "^6.0.7" }
+}
