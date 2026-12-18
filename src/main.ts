@@ -7,6 +7,8 @@ const intro = document.querySelector<HTMLDivElement>('#intro')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start')!;
 const vrButton = document.querySelector<HTMLButtonElement>('#vr')!;
 const vrNotice = document.querySelector<HTMLParagraphElement>('#vrNotice')!;
+const sensitivityInput = document.querySelector<HTMLInputElement>('#sensitivity')!;
+const sensitivityValue = document.querySelector<HTMLElement>('#sensitivityValue')!;
 const coverButton = document.querySelector<HTMLButtonElement>('#cover')!;
 const reloadButton = document.querySelector<HTMLButtonElement>('#reload')!;
 
@@ -66,7 +68,7 @@ for (let i = 0; i < 6; i++) {
 type Target = {
   entity: pc.Entity; alive: boolean; elite: boolean; civilian: boolean;
   head: pc.Entity; torso: pc.Entity; headJoint: pc.Entity;
-  joints: pc.Entity[]; deathTime: number; headshot: boolean;
+  joints: pc.Entity[]; deathTime: number; headshot: boolean; group: number; spawnTime: number;
 };
 const targets: Target[] = [];
 function makeLimb(parent: pc.Entity, name: string, y: number, length: number, mat: pc.StandardMaterial, width = 0.16) {
@@ -96,7 +98,9 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
     const knee = new pc.Entity('Knee joint'); knee.setLocalPosition(0, -0.5, 0); hip.addChild(knee); joints.push(knee);
     makeLimb(knee, 'Shin', -0.23, 0.52, limbMat, 0.12);
   }
-  targets.push({ entity: root, alive: true, elite, civilian, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false });
+  const group = z > -9 ? 0 : 1;
+  root.enabled = group === 0;
+  targets.push({ entity: root, alive: true, elite, civilian, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0 });
 }
 makeTarget(-2.1, 0, -3.8);
 makeTarget(1.8, 0, -5.2);
@@ -109,10 +113,18 @@ makeTarget(-2.4, 0, -18.2);
 
 let lives = 3, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
 let reloading = false;
+let currentGroup = 0, railMoving = false, railProgress = 0, railFromZ = 5.8, railToZ = -6.6;
+let sensitivity = Number(localStorage.getItem('deadzoneSensitivity') || '0.12');
+sensitivityInput.value = String(sensitivity);
+sensitivityValue.textContent = sensitivity.toFixed(2).replace('.', ',');
+sensitivityInput.addEventListener('input', () => {
+  sensitivity = Number(sensitivityInput.value);
+  sensitivityValue.textContent = sensitivity.toFixed(2).replace('.', ',');
+  localStorage.setItem('deadzoneSensitivity', String(sensitivity));
+});
 // Mouse-look: pointer lock keeps the reticle centered while the camera follows mouse motion.
 let yaw = 0;
 let pitch = 0.8;
-const mouseSensitivity = 0.12;
 const maxPitch = 32;
 function updateHud() {
   stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7<br>PONTUAÇÃO: ${score}<br>MUNIÇÃO: ${ammo} / ∞`;
@@ -121,7 +133,7 @@ function updateHud() {
 function toggleCover() {
   if (!active) return;
   inCover = !inCover;
-  camera.setPosition(0, inCover ? 0.95 : 1.65, inCover ? 6.25 : 5.8);
+  camera.setPosition(0, inCover ? 0.95 : 1.65, camera.getPosition().z);
   message.textContent = inCover ? 'EM COBERTURA' : 'ELIMINE AS AMEAÇAS';
   updateHud();
 }
@@ -154,17 +166,20 @@ function shoot() {
   if (best && bestZone) {
     best.alive = false; best.deathTime = 0; best.headshot = bestZone === 'head';
     const base = best.elite ? 200 : 100;
-    const reward = best.headshot ? base * 2.5 : base;
+    const elapsed = Math.max(0, performance.now() / 1000 - best.spawnTime);
+    const reflexBonus = Math.round(200 * Math.max(0, 1 - elapsed / 5));
+    const precisionBonus = Math.round(150 * Math.max(0, 1 - bestError / 0.035));
+    const killValue = best.headshot ? base * 2.5 : base;
+    const reward = killValue + reflexBonus + precisionBonus;
     score += reward; eliminated++;
     best.entity.enabled = true;
     if (best.headshot) {
       best.headJoint.setLocalEulerAngles(-65, 0, 18);
-      message.textContent = `HEADSHOT! +${reward} PONTOS`;
+      message.textContent = `HEADSHOT! REFLEXO +${reflexBonus} · PRECISÃO +${precisionBonus} · TOTAL +${reward}`;
     } else {
-      message.textContent = `ALVO NEUTRALIZADO +${reward}`;
+      message.textContent = `NEUTRALIZADO · REFLEXO +${reflexBonus} · PRECISÃO +${precisionBonus} · TOTAL +${reward}`;
     }
-    if (eliminated === 7) message.textContent += ' — ÁREA LIMPA';
-    updateHud();
+        updateHud();
   } else {
     message.textContent = 'DISPARO';
   }
@@ -176,8 +191,8 @@ canvas.addEventListener('mousedown', (event) => {
 });
 document.addEventListener('mousemove', (event) => {
   if (!active || document.pointerLockElement !== canvas) return;
-  yaw -= event.movementX * mouseSensitivity;
-  pitch = pc.math.clamp(pitch - event.movementY * mouseSensitivity, -maxPitch, maxPitch);
+  yaw -= event.movementX * sensitivity;
+  pitch = pc.math.clamp(pitch - event.movementY * sensitivity, -maxPitch, maxPitch);
   camera.setEulerAngles(pitch, yaw, 0);
 });
 window.addEventListener('keydown', (event) => {
@@ -187,12 +202,38 @@ window.addEventListener('keydown', (event) => {
 coverButton.addEventListener('click', toggleCover);
 reloadButton.addEventListener('click', reload);
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
-startButton.addEventListener('click', () => { active = true; intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { active = true; const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 
 // Articulated death animation: connected limbs swing and settle in a stylized ragdoll fall.
 app.on('update', (dt: number) => {
+  if (active && railMoving) {
+    railProgress = Math.min(1, railProgress + dt / 4.2);
+    const eased = railProgress * railProgress * (3 - 2 * railProgress);
+    camera.setPosition(0, inCover ? 0.95 : 1.65, railFromZ + (railToZ - railFromZ) * eased);
+    if (railProgress >= 1) {
+      railMoving = false;
+      currentGroup = 1;
+      targets.filter(t => t.group === 1).forEach(t => {
+        t.entity.enabled = true;
+        if (!t.civilian) t.spawnTime = performance.now() / 1000;
+      });
+      message.textContent = 'NOVO PONTO DE COMBATE — ELIMINE AS AMEAÇAS';
+      updateHud();
+    }
+  }
+  if (active && !railMoving && currentGroup === 0 && targets.filter(t => t.group === 0 && !t.civilian).every(t => !t.alive)) {
+    railMoving = true;
+    railProgress = 0;
+    railFromZ = camera.getPosition().z;
+    message.textContent = 'AVANÇANDO PARA O PRÓXIMO PONTO DE COMBATE...';
+  }
+  if (active && !railMoving && currentGroup === 1 && targets.filter(t => t.group === 1 && !t.civilian).every(t => !t.alive)) {
+    active = false;
+    message.textContent = 'OPERAÇÃO CONCLUÍDA — PONTUAÇÃO: ' + score;
+    document.exitPointerLock?.();
+  }
   for (const target of targets) {
     if (target.alive || !target.entity.enabled) continue;
     target.deathTime += dt;
