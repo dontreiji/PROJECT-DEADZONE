@@ -734,7 +734,7 @@ async function showBossBriefing() {
   bossBriefingShown = true;
   bossBriefingOpen = true;
   const stage=Number(localStorage.getItem('deadzoneStage')||'1');
-  currentBossKind=stage%2===0?'titan':'cerberus';
+  currentBossKind=developerBossOverride??bossForStage(stage,firstBossChoice,bossProgress.defeated.length?bossProgress.defeated:['cerberus']);
   bossMusicTheme=currentBossKind; 
   bossHudName.textContent=currentBossKind==='cerberus'?'CERBERUS // CÃO INFERNAL':'TITAN-01';
   bossBlueprintTitle.textContent=currentBossKind==='cerberus'?'CERBERUS — TRÊS CABEÇAS':'TITAN-01';
@@ -769,10 +769,10 @@ function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
   let chosen:typeof cerberusHeadGroups[number]|null=null,nearest=Infinity;
   for(const head of cerberusHeadGroups){if(!head.root.enabled)continue;const d=raySphereEntry(origin,direction,head.mouth.getPosition(),.18);if(d!==null&&d<nearest){nearest=d;chosen=head;}}
   if(!chosen)return false;
-  chosen.hp=Math.max(0,chosen.hp-baseDamage);bossHP=Math.max(0,bossHP-baseDamage);
+  const effectiveDamage=baseDamage*bossDamage;chosen.hp=Math.max(0,chosen.hp-effectiveDamage);bossHP=Math.max(0,bossHP-effectiveDamage);
   if(chosen.hp===0){chosen.root.enabled=false;spawnMuzzleFlash(chosen.root.getPosition());message.textContent='CABEÇA '+(chosen.index+1)+' DO CERBERUS DESTRUÍDA!';}
   if(cerberusForm===1&&chosen.hp===0){beginCerberusEnrage();return true;}
-  if(bossHP<=0){bossActive=false;boss.enabled=false;active=false;bossHud.style.display='none';bossMusicMode=false;score+=2500;awardRunGold();message.textContent='CERBERUS DERROTADO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: '+score;showStageClear();return true;}
+  if(bossHP<=0){bossActive=false;boss.enabled=false;active=false;bossHud.style.display='none';bossMusicMode=false;score+=2500;registerBossDefeat('cerberus');awardRunGold();message.textContent='CERBERUS DERROTADO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: '+score;showStageClear();return true;}
   bossHealthFill.style.width=(bossHP/(cerberusForm===1?3:12)*100)+'%';
   bossHealthText.textContent=bossHP+' / '+(cerberusForm===1?3:12);
   bossArmorStatus.textContent='CABEÇAS ATIVAS: '+cerberusHeadGroups.filter(h=>h.root.enabled).length+' / 3';
@@ -798,7 +798,7 @@ function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
  bossCoreGlow.setLocalScale(.58,.58,.3);
  message.textContent='NÚCLEO EXPOSTO ATINGIDO! TITAN-01: '+bossHP+'/14 · +'+hitScore;
  updateHud();
- if(bossHP<=0){bossActive=false;boss.enabled=false;active=false;bossHud.style.display='none';score+=2500;awardRunGold();message.textContent='TITAN-01 DESTRUÍDO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: '+score;showStageClear();}
+ if(bossHP<=0){bossActive=false;boss.enabled=false;active=false;bossHud.style.display='none';registerBossDefeat('titan');score+=2500;awardRunGold();message.textContent='TITAN-01 DESTRUÍDO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: '+score;showStageClear();}
  return true;
 }
 
@@ -1203,6 +1203,12 @@ const achievementCatalog:{id:string;title:string;description:string}[]=[
  {id:'five_stages',title:'VETERANO DA ZONA',description:'Alcance o quinto estágio.'}
 ];
 function persistAchievements(){localStorage.setItem('deadzoneAchievements',JSON.stringify(achievementProgress));}
+function recordEnemyElimination(headshot:boolean){
+ lifetimeKills++;localStorage.setItem('deadzoneLifetimeKills',String(lifetimeKills));
+ if(lifetimeKills===1)awardAchievement('first_blood');
+ if(headshot)awardAchievement('headshot');
+ if(lifetimeKills>=100)awardAchievement('hundred_kills');
+}
 function awardAchievement(id:string){
  if(developerTestMode||achievementProgress.unlocked.includes(id))return;
  const item=achievementCatalog.find(a=>a.id===id);if(!item)return;
@@ -1285,6 +1291,7 @@ function showStageClear(){
 }
 function beginNextStage(){
  const stage=nextStageNumber(Number(localStorage.getItem('deadzoneStage')||'1'));
+ if(stage>=5)awardAchievement('five_stages');
  localStorage.setItem('deadzoneStage',String(stage));
  sessionStorage.setItem('deadzoneAutoNextStage','1');
  window.location.reload();
@@ -1428,7 +1435,7 @@ function shoot() {
       candidates.sort((a,b)=>a.d-b.d);if(weapon==='sniper'){for(const c of candidates)if(!hitMap.has(c.t))hitMap.set(c.t,{zone:c.zone,distance:c.d,error:c.error});}else if(candidates.length&&!hitMap.has(candidates[0].t)){const c=candidates[0];hitMap.set(c.t,{zone:c.zone,distance:c.d,error:c.error});}
     }
     const hits=Array.from(hitMap.entries()).sort((a,b)=>a[1].distance-b[1].distance);spawnTracer(playerShotStart,playerShotStart.clone().add(direction.clone().mulScalar(weapon==='sniper'?38:24)),playerTracerMat,weapon==='sniper'?0.012:0.028,0.12);
-    for(const [t,h] of hits){if(!t.alive)continue;if(t.hp>1){t.hp--;continue;}t.alive=false;t.deathTime=0;t.headshot=h.zone==='head';t.deathVelocity=new pc.Vec3((Math.random()-.5)*1.25,1.35,-.45);t.deathAngularVelocity=new pc.Vec3(-25+Math.random()*50,(Math.random()-.5)*45,(Math.random()<.5?-1:1)*165);t.jointPose=t.joints.map((_,i)=>i%4===0?-42:i%4===1?-62:i%4===2?24:58);t.jointVelocity=t.joints.map(()=>0);const base=t.elite?200:100,reflex=Math.round(200*Math.max(0,1-(performance.now()/1000-t.spawnTime)/5));score+=Math.round(((t.headshot?base*2.5:base)+reflex+Math.round(150*Math.max(0,1-h.error/.035)))*scoreMultiplier);eliminated++;}
+    for(const [t,h] of hits){if(!t.alive)continue;if(t.hp>1){t.hp--;continue;}t.alive=false;t.deathTime=0;t.headshot=h.zone==='head';t.deathVelocity=new pc.Vec3((Math.random()-.5)*1.25,1.35,-.45);t.deathAngularVelocity=new pc.Vec3(-25+Math.random()*50,(Math.random()-.5)*45,(Math.random()<.5?-1:1)*165);t.jointPose=t.joints.map((_,i)=>i%4===0?-42:i%4===1?-62:i%4===2?24:58);t.jointVelocity=t.joints.map(()=>0);const base=t.elite?200:100,reflex=Math.round(200*Math.max(0,1-(performance.now()/1000-t.spawnTime)/5));score+=Math.round(((t.headshot?base*2.5:base)+reflex+Math.round(150*Math.max(0,1-h.error/.035)))*scoreMultiplier);eliminated++;recordEnemyElimination(t.headshot);}
     const bossHit=bossActive&&boss.enabled?applyBossShot(playerShotStart,direction,weapon==='sniper'?4:2):false;
     if(!bossHit)message.textContent=weapon==='sniper'?'SNIPER: '+hits.length+' ALVO(S) PERFURADO(S)':'SHOTGUN: '+hits.length+' ALVO(S) ATINGIDO(S)';
     if((weapon==='sniper'&&sniperAmmo===0)||(weapon==='shotgun'&&shotgunAmmo===0)){setRunWeapon('pistol');message.textContent+=' — VOLTANDO À PISTOLA';}updateHud();return;
@@ -1508,7 +1515,7 @@ function shoot() {
       }
     }
   }
-  if(hitJewel&&jewelDistance<bestDistance&&jewelDistance<bestPropDistance){hitJewel.collected=true;hitJewel.entity.destroy();hitJewel.glow.destroy();diamonds++;persistWallet();message.textContent='DIAMANTE COLETADO! +1 DIAMANTE — USE NA LOJA DE UNIFORMES';updateHud();return;}
+  if(hitJewel&&jewelDistance<bestDistance&&jewelDistance<bestPropDistance){hitJewel.collected=true;hitJewel.entity.destroy();hitJewel.glow.destroy();diamonds++;lifetimeDiamonds++;localStorage.setItem('deadzoneLifetimeDiamonds',String(lifetimeDiamonds));if(lifetimeDiamonds>=10)awardAchievement('ten_diamonds');persistWallet();message.textContent='DIAMANTE COLETADO! +1 DIAMANTE — USE NA LOJA DE UNIFORMES';updateHud();return;}
   if (bestProp && bestPropDistance < bestDistance) { damageDestructibleProp(bestProp); return; }
   let medic: Target | null=null, medicDist=Infinity;
   for (const t of targets) { if(!t.civilian||!t.alive||!t.entity.enabled) continue; const d=raySphereEntry(playerShotStart,direction,t.torso.getPosition(),.19); if(d!==null&&d<medicDist){medic=t;medicDist=d;} }
@@ -1542,7 +1549,7 @@ function shoot() {
     const precisionBonus = Math.round(150 * Math.max(0, 1 - bestError / 0.035));
     const killValue = best.headshot ? base * 2.5 : base;
     const reward = killValue + reflexBonus + precisionBonus;
-    score += Math.round(reward*scoreMultiplier); eliminated++;
+    score += Math.round(reward*scoreMultiplier); eliminated++;recordEnemyElimination(best.headshot);
     best.entity.enabled = true;
     if (best.headshot) {
       best.headJoint.setLocalEulerAngles(-65, 0, 18);
@@ -1560,6 +1567,7 @@ function completeMedicRescue() {
   const medic = targets.find(t => t.civilian && t.group === 1);
   if (!medic || !medic.alive || !medic.civilianExited) { message.textContent='MÉDICO NÃO SOBREVIVEU — KIT DE CURA PERDIDO'; return; }
   rescuedCivilians.add(medic); const before=lives; lives=Math.min(5,lives+1); const gained=lives-before;
+  awardAchievement('medic_rescue');
   if(!gained) score+=250;
   const pack=new pc.Entity('Medic delivered healthpack'); pack.addComponent('render',{type:'box',material:medicWhite});
   pack.setPosition(medic.entity.getPosition().clone().add(new pc.Vec3(0.25,0.75,0))); pack.setLocalScale(0.32,0.22,0.24); app.root.addChild(pack);
@@ -1660,7 +1668,7 @@ runMenuButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneA
  runAgainButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
 runShopButton.addEventListener('click',()=>{runEndPanel.style.display='none';openShop();});
 nextStageButton.addEventListener('click',beginNextStage);
-startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;sniperAmmo=0;shotgunAmmo=0;setRunWeapon('pistol');void startProceduralMusic();active=false;inCover=false;coverHeld=false;deploymentActive=true;deploymentTime=0;deploymentOverlay.style.display='grid';deploymentProgress.style.width='0%';camera.setPosition(-1.45,2.25,10.1);camera.setEulerAngles(pitch-3.2,yaw+8,0);camera.camera!.fov=78;const now=performance.now()/1000;targets.filter(t=>t.group===0&&!t.civilian).forEach(t=>t.spawnTime=now);intro.style.display='none';canvas.focus();canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;developerTestMode=false;developerBossOverride=null;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=bossProgress.abilities.includes('cerberus_hunt')?2:1;lives=bossProgress.abilities.includes('titan_reactor')?4:3;score=0;eliminated=0;ammo=12;bonusRunGold=0;sniperAmmo=0;shotgunAmmo=0;setRunWeapon('pistol');void startProceduralMusic();active=false;inCover=false;coverHeld=false;deploymentActive=true;deploymentTime=0;deploymentOverlay.style.display='grid';deploymentProgress.style.width='0%';camera.setPosition(-1.45,2.25,10.1);camera.setEulerAngles(pitch-3.2,yaw+8,0);camera.camera!.fov=78;const now=performance.now()/1000;targets.filter(t=>t.group===0&&!t.civilian).forEach(t=>t.spawnTime=now);intro.style.display='none';canvas.focus();canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
@@ -1669,10 +1677,19 @@ if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
 }
 
 // Test-only controls are exposed in Vite development mode for deterministic browser lifecycle tests.
+if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
+  const devPanel=document.createElement('div');devPanel.id='developerBossPanel';devPanel.style.cssText='margin-top:12px;padding:10px;border:1px dashed #ff9b62;background:#21150f;color:#ffe2cf;text-align:left';
+  devPanel.innerHTML='<strong style="display:block;font-size:10px;letter-spacing:2px;margin-bottom:8px">DEV ONLY // BOSS TEST ARENA</strong><button type="button" data-boss="cerberus">TESTAR CERBERUS DIRETO</button><button type="button" data-boss="titan">TESTAR TITAN-01 DIRETO</button><small style="display:block;margin-top:6px;font-size:9px">Disponível somente no servidor local de desenvolvimento. Não incluído no build público.</small>';
+  document.querySelector('#panel')?.appendChild(devPanel);
+  devPanel.querySelectorAll<HTMLButtonElement>('button[data-boss]').forEach(button=>button.addEventListener('click',()=>{
+    const kind=button.dataset.boss as BossId;developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;bossBriefingOpen=false;bossActive=false;active=false;deploymentActive=false;deploymentOverlay.style.display='none';intro.style.display='none';applyRandomEnvironment();void startProceduralMusic();void showBossBriefing();
+  }));
+}
 if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
-  (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void; forceCerberusEncounter: () => void; damageCerberusHead: (index:number) => void } }).__DEADZONE_TEST__ = {
+  (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void; forceCerberusEncounter: () => void; forceBossEncounter: (kind:BossId) => void; damageCerberusHead: (index:number) => void } }).__DEADZONE_TEST__ = {
     forceRunEnd: () => showRunEnd(),
-    forceCerberusEncounter: () => { currentBossKind='cerberus';bossBriefingShown=false;void showBossBriefing(); },
+    forceBossEncounter: (kind:BossId) => { developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;void showBossBriefing(); },
+    forceCerberusEncounter: () => { developerTestMode=true;developerBossOverride='cerberus';currentBossKind='cerberus';bossBriefingShown=false;void showBossBriefing(); },
     damageCerberusHead: (index:number) => {
       const head=cerberusHeadGroups[index];if(!head||!head.root.enabled)return;
       bossPhase='vulnerable';const origin=camera.getPosition().clone(),direction=head.mouth.getPosition().clone().sub(origin).normalize();
