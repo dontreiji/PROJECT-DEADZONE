@@ -213,7 +213,7 @@ function chooseRoute(route: 'short' | 'long') {
   }
 }
 function shoot() {
-  if (!active || inCover || reloading) return;
+  if (!active || (inCover && !waitingForRoute) || reloading) return;
   if (ammo <= 0) { message.textContent = 'SEM MUNIÇÃO — PRESSIONE R'; return; }
   ammo--; updateHud();
   const from = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.nearClip);
