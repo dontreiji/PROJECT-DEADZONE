@@ -61,6 +61,9 @@ for (let z = 3; z >= -15; z -= 4) {
 box('Cover barricade', new pc.Vec3(0, 0.48, 4.55), new pc.Vec3(5.8, 0.96, 0.72), coverMat);
 box('Cover left brace', new pc.Vec3(-2.55, 0.5, 4.5), new pc.Vec3(0.28, 1.05, 0.9), gold);
 box('Cover right brace', new pc.Vec3(2.55, 0.5, 4.5), new pc.Vec3(0.28, 1.05, 0.9), gold);
+box('Forward cover barricade', new pc.Vec3(0, 0.48, -7.55), new pc.Vec3(5.8, 0.96, 0.72), coverMat);
+box('Forward cover left brace', new pc.Vec3(-2.55, 0.5, -7.55), new pc.Vec3(0.28, 1.05, 0.9), gold);
+box('Forward cover right brace', new pc.Vec3(2.55, 0.5, -7.55), new pc.Vec3(0.28, 1.05, 0.9), gold);
 for (let i = 0; i < 6; i++) {
   box('Crate', new pc.Vec3(i % 2 ? 3.25 : -3.25, 0.65, -2 - i * 2.8), new pc.Vec3(1.1, 1.3, 1.1), concrete);
 }
@@ -151,7 +154,7 @@ function shoot() {
   const direction = to.sub(from).normalize();
   let best: Target | null = null, bestZone: 'head' | 'body' | null = null, bestError = Infinity;
   for (const target of targets) {
-    if (!target.alive || target.civilian) continue;
+    if (!target.alive || !target.entity.enabled || target.civilian) continue;
     const headPos = target.head.getPosition();
     const torsoPos = target.torso.getPosition();
     for (const zone of [{ name: 'head' as const, pos: headPos, threshold: 0.982 }, { name: 'body' as const, pos: torsoPos, threshold: 0.965 }]) {
