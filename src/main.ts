@@ -911,7 +911,7 @@ function renderShop(){
  }));
 }
 function openShop(){renderShop();shopPanel.style.display='grid';if(active)document.exitPointerLock?.();}
-function closeShopPanel(){shopPanel.style.display='none';if(active)canvas.requestPointerLock?.();}
+function closeShopPanel(){shopPanel.style.display='none';if(active)canvas.requestPointerLock?.();else if(runFinished&&runEndPanel)runEndPanel.style.display='grid';}
 function showRunEnd(){
  if(runEndPanel.style.display==='grid')return;
  awardRunGold();active=false;bossActive=false;boss.enabled=false;bossHud.style.display='none';
