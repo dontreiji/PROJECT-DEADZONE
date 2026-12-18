@@ -11,6 +11,10 @@ const sensitivityInput = document.querySelector<HTMLInputElement>('#sensitivity'
 const sensitivityValue = document.querySelector<HTMLElement>('#sensitivityValue')!;
 const coverButton = document.querySelector<HTMLButtonElement>('#cover')!;
 const reloadButton = document.querySelector<HTMLButtonElement>('#reload')!;
+const reloadModeInput = document.querySelector<HTMLSelectElement>('#reloadMode')!;
+const routePanel = document.querySelector<HTMLDivElement>('#routeChoice')!;
+const shortRouteButton = document.querySelector<HTMLButtonElement>('#shortRoute')!;
+const longRouteButton = document.querySelector<HTMLButtonElement>('#longRoute')!;
 
 const app = new pc.Application(canvas, {
   mouse: new pc.Mouse(canvas),
@@ -116,7 +120,16 @@ makeTarget(-2.4, 0, -18.2);
 
 let lives = 3, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
 let reloading = false;
-let currentGroup = 0, railMoving = false, railProgress = 0, railFromZ = 5.8, railToZ = -6.6;
+let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6;
+let waitingForRoute = false;
+let selectedRoute: 'short' | 'long' = 'short';
+let longRouteRewardPending = false;
+let reloadMode: 'manual' | 'auto' = (localStorage.getItem('deadzoneReloadMode') as 'manual' | 'auto') || 'manual';
+reloadModeInput.value = reloadMode;
+reloadModeInput.addEventListener('change', () => {
+  reloadMode = reloadModeInput.value === 'auto' ? 'auto' : 'manual';
+  localStorage.setItem('deadzoneReloadMode', reloadMode);
+});
 let sensitivity = Number(localStorage.getItem('deadzoneSensitivity') || '0.12');
 sensitivityInput.value = String(sensitivity);
 sensitivityValue.textContent = sensitivity.toFixed(2).replace('.', ',');
@@ -145,6 +158,28 @@ function reload() {
   reloading = true; message.textContent = 'RECARREGANDO...';
   window.setTimeout(() => { ammo = 12; reloading = false; message.textContent = 'ELIMINE AS AMEAÇAS'; updateHud(); }, 900);
 }
+function chooseRoute(route: 'short' | 'long') {
+  if (!active || !waitingForRoute || railMoving) return;
+  waitingForRoute = false;
+  selectedRoute = route;
+  routePanel.style.display = 'none';
+  railMoving = true;
+  railProgress = 0;
+  railFromZ = camera.getPosition().z;
+  if (route === 'long') {
+    railToZ = -8.2;
+    railDuration = 7.0;
+    longRouteRewardPending = true;
+    message.textContent = 'ROTA LONGA — EXPLORAÇÃO E RECOMPENSA EXTRA';
+  } else {
+    railToZ = -6.6;
+    railDuration = 3.8;
+    longRouteRewardPending = false;
+    message.textContent = 'ROTA CURTA — AVANÇO RÁPIDO';
+  }
+}
+shortRouteButton.addEventListener('click', () => chooseRoute('short'));
+longRouteButton.addEventListener('click', () => chooseRoute('long'));
 function shoot() {
   if (!active || inCover || reloading) return;
   if (ammo <= 0) { message.textContent = 'SEM MUNIÇÃO — PRESSIONE R'; return; }
