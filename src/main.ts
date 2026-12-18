@@ -206,7 +206,7 @@ for(const side of [-1,1]){
 
 
 type Target = {
-  entity: pc.Entity; alive: boolean; elite: boolean; civilian: boolean; archetype: 'soldier'|'brute'|'scout'|'swarm'; hp:number; routeAffinity:'both'|'short'|'long';
+  entity: pc.Entity; alive: boolean; elite: boolean; civilian: boolean; archetype: 'soldier'|'brute'|'scout'|'swarm'; hp:number; lastHitTime:number; routeAffinity:'both'|'short'|'long';
   head: pc.Entity; torso: pc.Entity; headJoint: pc.Entity;
   joints: pc.Entity[]; deathTime: number; headshot: boolean; group: number; spawnTime: number;
   spawnFrom: pc.Vec3; spawnTo: pc.Vec3; spawnWait: number; spawnElapsed: number; spawning: boolean;
@@ -307,7 +307,7 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
   }
   const group = z > -9 ? 0 : 1;
   root.enabled = group === 0;
-  targets.push({ entity: root, alive: true, elite, civilian, archetype, hp:archetype==='swarm'?3:archetype==='brute'?2:1, routeAffinity, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false, weapon, rightShoulder, rightElbow,
+  targets.push({ entity: root, alive: true, elite, civilian, archetype, hp:archetype==='swarm'?3:archetype==='brute'?2:1, lastHitTime:0, routeAffinity, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false, weapon, rightShoulder, rightElbow,
     deathVelocity: new pc.Vec3(), deathAngularVelocity: new pc.Vec3(), jointPose: [], jointVelocity: [] });
 }
 makeTarget(-2.1, 0, -3.8);
@@ -1096,7 +1096,7 @@ function shoot() {
     }
   }
   if (best && bestZone) {
-    if(best.hp>1){best.hp--;message.textContent=best.archetype==='swarm'?`PARASITA FERIDO — ${best.hp} IMPACTOS RESTANTES`:`BLINDAGEM DANIFICADA — ${best.hp} IMPACTOS RESTANTES`;updateHud();return;}
+    if(best.hp>1){const now=performance.now()/1000;if(best.archetype==='swarm'&&now-best.lastHitTime>.78)best.hp=3;best.hp--;best.lastHitTime=now;message.textContent=best.archetype==='swarm'?`SWARM — ACERTE EM SEQUÊNCIA! ${best.hp} IMPACTOS RESTANTES`:`BLINDAGEM DANIFICADA — ${best.hp} IMPACTOS RESTANTES`;updateHud();return;}
     best.alive = false; best.deathTime = 0; best.headshot = bestZone === 'head';
     const fallSide = Math.random() < 0.5 ? -1 : 1;
     best.deathVelocity = new pc.Vec3((Math.random() - 0.5) * 1.25, 1.25 + Math.random() * 0.75, -0.35 - Math.random() * 0.45);
