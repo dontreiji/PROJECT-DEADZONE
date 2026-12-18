@@ -834,6 +834,7 @@ let musicNoise: AudioBuffer | null = null;
 let musicEnabled = localStorage.getItem('deadzoneMusicEnabled') !== 'false';
 let musicLevel = Number(localStorage.getItem('deadzoneMusicVolume') || '0.42');
 let musicStep = 0;
+let bossMusicTheme:'titan'|'cerberus'='titan';
 let nextMusicStepAt = 0;
 let musicBpm = 112;
 musicVolume.value = String(musicLevel);
@@ -971,6 +972,16 @@ function speakActionCallout() {
 function scheduleMusicStep(time: number, step: number, bpm: number, intensity: number, bossMode: boolean) {
   const beat = step % 16;
   if (bossMode) {
+    if(bossMusicTheme==='cerberus'){
+      const root=55,pattern=[0,0,7,3,10,7,5,1,0,0,12,10,7,5,3,1],sixteenth=60/bpm/4;
+      if(beat%4===0)musicKick(time,1.12);
+      if(beat===4||beat===12)musicNoiseHit(time,.32,.23,430,1.7);
+      if(beat%2===1)musicNoiseHit(time,.045,.07,3900,.9);
+      if(beat%4===2){const f=root*Math.pow(2,pattern[beat]/12);musicBass(time,f,sixteenth*3.2,1.25,true);musicTone(time,f*2.01,sixteenth*2.5,'sawtooth',.05,900);}
+      if(beat===0||beat===8){musicTone(time,110,.62,'sawtooth',.08,420);musicTone(time+0.03,164.8,.48,'square',.035,1100);}
+      if(beat===6||beat===14){musicNoiseHit(time,.24,.19,850,2.1);musicTone(time,38.9,.3,'sine',.15,140);}
+      return;
+    }
     // TITAN-01 has its own sinister motif: chromatic minor-second/tritone movement,
     // distorted low ostinato and metallic dissonant stabs, not merely a faster combat loop.
     const root = 38.89; // D#1
