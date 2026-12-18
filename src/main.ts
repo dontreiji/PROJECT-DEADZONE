@@ -77,7 +77,7 @@ type HiddenJewel={entity:pc.Entity;glow:pc.Entity;position:pc.Vec3;collected:boo
 const hiddenJewels:HiddenJewel[]=[];
 const jewelMat=material(new pc.Color(.12,.9,1),.8,1),jewelGlowMat=material(new pc.Color(.05,.45,.8),.25,1);
 for(const [x,z] of [[-3.7,-2.2],[3.65,-7.9],[-3.7,-13.4],[3.7,-18.5]] as [number,number][]){
- const jewel=new pc.Entity('Hidden diamond');jewel.addComponent('render',{type:'octahedron',material:jewelMat});jewel.setPosition(x,1.55,z);jewel.setLocalScale(.22,.3,.22);app.root.addChild(jewel);
+ const jewel=new pc.Entity('Hidden diamond');jewel.addComponent('render',{type:'box',material:jewelMat});jewel.setPosition(x,1.55,z);jewel.setLocalScale(.22,.3,.22);app.root.addChild(jewel);
  const glow=new pc.Entity('Diamond glint');glow.addComponent('render',{type:'sphere',material:jewelGlowMat});glow.setPosition(x,1.55,z);glow.setLocalScale(.48,.48,.48);app.root.addChild(glow);
  hiddenJewels.push({entity:jewel,glow,position:new pc.Vec3(x,1.55,z),collected:false,phase:Math.random()*Math.PI*2});
 }
@@ -933,7 +933,7 @@ function shoot() {
     }
   }
   let hitJewel:HiddenJewel|null=null,jewelDistance=Infinity;
-  for(const jewel of hiddenJewels){if(jewel.collected)continue;const v=jewel.position.clone().sub(playerShotStart),d=v.length();if(v.normalize().dot(direction)>.984&&d<jewelDistance){hitJewel=jewel;jewelDistance=d;}}
+  for(const jewel of hiddenJewels){if(jewel.collected||!jewel.entity.enabled)continue;const v=jewel.position.clone().sub(playerShotStart),d=v.length();if(v.normalize().dot(direction)>.984&&d<jewelDistance){hitJewel=jewel;jewelDistance=d;if(d<nearestShotDistance){nearestShotDistance=d;playerShotEnd=jewel.position.clone();}}}
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
     const candidate = target.torso.getPosition().clone().sub(playerShotStart);
@@ -1163,7 +1163,7 @@ app.on('update', (dt: number) => {
         if (!inCover) {
           lives--;
           message.textContent = 'IMPACTO DA INVESTIDA — VOCÊ PERDEU UMA VIDA!';
-          if (lives <= 0) { lives = 0; active = false; document.exitPointerLock?.(); message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score; }
+          if (lives <= 0) { lives = 0; active = false; document.exitPointerLock?.(); message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score; awardRunGold(); }
           updateHud();
         } else message.textContent = 'INVESTIDA BLOQUEADA PELA BARRICADA!';
         bossPhase = 'recovery'; bossPhaseTime = 0;
