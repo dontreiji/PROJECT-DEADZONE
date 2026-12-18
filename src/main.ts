@@ -206,12 +206,9 @@ function clearLockWarning(target: Target) {
   if (marker) marker.remove();
   lockWarnings.delete(target);
 }
-let recoilPitch = 0, recoilYaw = 0, recoilRoll = 0;
 function playPlayerShotFeedback() {
-  // Recoil is applied to camera orientation, never to camera height: cover remains visually distinct.
-  recoilPitch = Math.min(2.0, recoilPitch + 1.05);
-  recoilYaw += (Math.random() - 0.5) * 0.18;
-  recoilRoll += (Math.random() - 0.5) * 0.42;
+  // No camera pitch, roll or height movement: only a tiny horizontal screen impulse.
+
   appElement.classList.remove('recoil');
   muzzleFlashOverlay.classList.remove('flash');
   void appElement.offsetWidth;
@@ -607,6 +604,7 @@ let longRouteRewardPending = false;
 let reloadMode: 'manual' | 'auto' = (localStorage.getItem('deadzoneReloadMode') as 'manual' | 'auto') || 'manual';
 let coverMode: 'toggle' | 'hold' = (localStorage.getItem('deadzoneCoverMode') as 'toggle' | 'hold') || 'toggle';
 let coverHeld = false;
+let coverHoldSource: 'keyboard' | 'pointer' | null = null;
 coverModeInput.value = coverMode;
 coverModeInput.addEventListener('change', () => {
   coverMode = coverModeInput.value === 'hold' ? 'hold' : 'toggle';
@@ -662,14 +660,16 @@ function toggleCover() {
   if (!active || bossBriefingOpen || railMoving || coverMode === 'hold') return;
   setCoverState(!inCover);
 }
-function beginCoverHold() {
+function beginCoverHold(source: 'keyboard' | 'pointer') {
   if (!active || bossBriefingOpen || railMoving || coverMode !== 'hold' || coverHeld) return;
   coverHeld = true;
+  coverHoldSource = source;
   setCoverState(false);
 }
-function endCoverHold() {
-  if (!coverHeld) return;
+function endCoverHold(source?: 'keyboard' | 'pointer') {
+  if (!coverHeld || (source && coverHoldSource !== source)) return;
   coverHeld = false;
+  coverHoldSource = null;
   if (!railMoving && active && coverMode === 'hold') setCoverState(true);
 }
 function reload() {
@@ -838,22 +838,22 @@ document.addEventListener('mousemove', (event) => {
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Space') {
     event.preventDefault();
-    if (coverMode === 'hold') beginCoverHold(); else if (!event.repeat) toggleCover();
+    if (coverMode === 'hold') beginCoverHold('keyboard'); else if (!event.repeat) toggleCover();
   }
   if (event.code === 'KeyR') reload();
 });
 window.addEventListener('keyup', (event) => {
-  if (event.code === 'Space' && coverMode === 'hold') { event.preventDefault(); endCoverHold(); }
+  if (event.code === 'Space' && coverMode === 'hold') { event.preventDefault(); endCoverHold('keyboard'); }
 });
-window.addEventListener('blur', endCoverHold);
+window.addEventListener('blur', () => endCoverHold());
 coverButton.addEventListener('click', () => { if (coverMode === 'toggle') toggleCover(); });
 coverButton.addEventListener('pointerdown', (event) => {
   if (coverMode !== 'hold') return;
   event.preventDefault();
-  beginCoverHold();
+  beginCoverHold('pointer');
 });
-window.addEventListener('pointerup', endCoverHold);
-window.addEventListener('pointercancel', endCoverHold);
+window.addEventListener('pointerup', () => endCoverHold('pointer'));
+window.addEventListener('pointercancel', () => endCoverHold('pointer'));
 reloadButton.addEventListener('click', () => { if (!bossBriefingOpen) reload(); });
 acceptBossBriefing.addEventListener('click', () => {
   if (!bossBriefingOpen) return;
@@ -935,10 +935,6 @@ app.on('update', (dt: number) => {
       combatEffects.splice(i, 1);
     }
   }
-  // Smooth, compact weapon recoil: a short upward kick with slight lateral/roll variation.
-  const recoilDecay = Math.exp(-dt * 13.5);
-  recoilPitch *= recoilDecay; recoilYaw *= recoilDecay; recoilRoll *= recoilDecay;
-  camera.setEulerAngles(pitch - recoilPitch, yaw + recoilYaw, recoilRoll);
   if (active && railMoving) {
     railProgress = Math.min(1, railProgress + dt / railDuration);
     const eased = railProgress * railProgress * (3 - 2 * railProgress);
