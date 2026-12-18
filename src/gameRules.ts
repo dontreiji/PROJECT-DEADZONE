@@ -93,3 +93,34 @@ export function damageBossForm(
   }
   return { forms: safeForms, activeIndex: index, transitioned: false, defeated: true };
 }
+
+
+export type BossId = 'cerberus' | 'titan';
+export interface BossProgress {
+  defeated: BossId[];
+  abilities: string[];
+}
+
+/** Normalize saved boss progression so malformed local storage cannot unlock unknown bosses. */
+export function normalizeBossProgress(value: unknown): BossProgress {
+  const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const defeated = Array.isArray(raw.defeated) ? raw.defeated.filter((id): id is BossId => id === 'cerberus' || id === 'titan') : [];
+  const abilities = Array.isArray(raw.abilities) ? raw.abilities.filter((id): id is string => id === 'cerberus_hunt' || id === 'titan_reactor') : [];
+  return { defeated: [...new Set(defeated)], abilities: [...new Set(abilities)] };
+}
+
+/** The selected boss starts the odd stages; the other boss follows on even stages. */
+export function bossForStage(stage: number, firstBoss: BossId, unlocked: readonly BossId[]): BossId {
+  const fallback: BossId = unlocked.includes(firstBoss) ? firstBoss : 'cerberus';
+  const other: BossId = fallback === 'cerberus' ? 'titan' : 'cerberus';
+  const normalizedStage = Number.isFinite(stage) ? Math.max(1, Math.floor(stage)) : 1;
+  return normalizedStage % 2 === 1 ? fallback : other;
+}
+
+export interface AchievementState { unlocked: string[]; }
+export function normalizeAchievements(value: unknown): AchievementState {
+  const known = new Set(['first_blood','headshot','medic_rescue','hundred_kills','ten_diamonds','cerberus_slayer','titan_slayer','boss_collector','five_stages']);
+  const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
+  const unlocked = Array.isArray(raw.unlocked) ? raw.unlocked.filter((id): id is string => typeof id === 'string' && known.has(id)) : [];
+  return { unlocked: [...new Set(unlocked)] };
+}
