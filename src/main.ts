@@ -831,17 +831,20 @@ async function showBossBriefing() {
 
 function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
  if(!bossActive||!boss.enabled||bossPhase!=='vulnerable')return false;
- if(currentBossKind==='cerberus'){
+ const shotDamage=consumeElementalBonus(currentBossKind,baseDamage)*bossDamage;
+ if(currentBossKind!=='titan'){
+  const activeHeads=currentBossKind==='hydra'?hydraHeadGroups:cerberusHeadGroups;
   let chosen:typeof cerberusHeadGroups[number]|null=null,nearest=Infinity;
-  for(const head of cerberusHeadGroups){if(!head.root.enabled)continue;const d=raySphereEntry(origin,direction,head.mouth.getPosition(),.18);if(d!==null&&d<nearest){nearest=d;chosen=head;}}
+  for(const head of activeHeads){if(!head.root.enabled)continue;const d=raySphereEntry(origin,direction,head.mouth.getPosition(),.18);if(d!==null&&d<nearest){nearest=d;chosen=head;}}
   if(!chosen)return false;
-  const effectiveDamage=baseDamage*bossDamage;chosen.hp=Math.max(0,chosen.hp-effectiveDamage);bossHP=Math.max(0,bossHP-effectiveDamage);
+  chosen.hp=Math.max(0,chosen.hp-shotDamage);bossHP=Math.max(0,bossHP-shotDamage);
   if(chosen.hp===0){chosen.root.enabled=false;spawnMuzzleFlash(chosen.root.getPosition());message.textContent='CABEÇA '+(chosen.index+1)+' DO CERBERUS DESTRUÍDA!';}
-  if(cerberusForm===1&&chosen.hp===0){beginCerberusEnrage();return true;}
-  if(bossHP<=0){bossActive=false;boss.enabled=false;active=false;bossHud.style.display='none';bossMusicMode=false;score+=2500;registerBossDefeat('cerberus');awardRunGold();message.textContent='CERBERUS DERROTADO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: '+score;showStageClear();return true;}
-  bossHealthFill.style.width=(bossHP/(cerberusForm===1?3:12)*100)+'%';
-  bossHealthText.textContent=bossHP+' / '+(cerberusForm===1?3:12);
-  bossArmorStatus.textContent='CABEÇAS ATIVAS: '+cerberusHeadGroups.filter(h=>h.root.enabled).length+' / 3';
+  if(currentBossKind==='cerberus'&&cerberusForm===1&&chosen.hp===0){beginCerberusEnrage();return true;}
+  if(bossHP<=0){bossActive=false;boss.enabled=false;active=false;bossHud.style.display='none';bossMusicMode=false;score+=2500;registerBossDefeat(currentBossKind);awardRunGold();message.textContent=(currentBossKind==='hydra'?'HYDRA':'CERBERUS')+' DERROTADO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: '+score;showStageClear();return true;}
+  const headMax=currentBossKind==='hydra'?10:(cerberusForm===1?3:12);
+  bossHealthFill.style.width=(bossHP/headMax*100)+'%';
+  bossHealthText.textContent=bossHP+' / '+headMax;
+  bossArmorStatus.textContent='CABEÇAS ATIVAS: '+activeHeads.filter(h=>h.root.enabled).length+' / '+activeHeads.length;
   score+=180*scoreMultiplier;updateHud();return true;
  }
  const remaining=bossArmorPlates.filter(p=>p.hp>0);
@@ -849,7 +852,7 @@ function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
   let chosen:typeof bossArmorPlates[number]|null=null,nearest=Infinity;
   for(const plate of remaining){const distance=raySphereEntry(origin,direction,plate.entity.getPosition(),plate.radius);if(distance!==null&&distance<nearest){nearest=distance;chosen=plate;}}
   if(!chosen)return false;
-  chosen.hp=Math.max(0,chosen.hp-baseDamage);
+  chosen.hp=Math.max(0,chosen.hp-shotDamage);
   if(chosen.hp===0){chosen.entity.enabled=false;spawnMuzzleFlash(chosen.entity.getPosition());message.textContent='BLINDAGEM DESTRUÍDA: '+chosen.label.toUpperCase()+' — PLACA DESTACADA!';}
   else{if(chosen.entity.render)chosen.entity.render.material=bossArmorDamaged;message.textContent='BLINDAGEM TRINCADA: '+chosen.label.toUpperCase()+' — '+chosen.hp+'/'+chosen.maxHp;}
   updateBossArmorStatus();updateHud();return true;
@@ -857,7 +860,7 @@ function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
  if(!bossCoreGlow.enabled)return false;
  const coreDistance=raySphereEntry(origin,direction,bossCoreGlow.getPosition(),.31);
  if(coreDistance===null)return false;
- bossHP=applyBossDamage(bossHP,baseDamage*bossDamage,bossPhase);
+ bossHP=applyBossDamage(bossHP,shotDamage,bossPhase);
  bossHealthFill.style.width=(Math.max(0,bossHP/14)*100)+'%';
  bossHealthText.textContent=bossHP+' / 14';
  const hitScore=350*scoreMultiplier;score+=hitScore;
