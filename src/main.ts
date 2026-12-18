@@ -99,19 +99,40 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
   const head = new pc.Entity('Head'); head.addComponent('render', { type: 'sphere', material: headMat });
   head.setLocalScale(0.27, 0.29, 0.27); head.setLocalPosition(0, 0.22, 0); neck.addChild(head);
   const joints: pc.Entity[] = [];
+  let rightShoulder!: pc.Entity, rightElbow!: pc.Entity;
   for (const side of [-1, 1]) {
     const shoulder = new pc.Entity('Shoulder joint'); shoulder.setLocalPosition(side * 0.27, 1.38, 0); root.addChild(shoulder); joints.push(shoulder);
+    if (side === 1) rightShoulder = shoulder;
     makeLimb(shoulder, 'Upper arm', -0.22, 0.48, limbMat, 0.13);
     const elbow = new pc.Entity('Elbow joint'); elbow.setLocalPosition(0, -0.43, 0); shoulder.addChild(elbow); joints.push(elbow);
+    if (side === 1) rightElbow = elbow;
     makeLimb(elbow, 'Forearm', -0.2, 0.43, limbMat, 0.105);
     const hip = new pc.Entity('Hip joint'); hip.setLocalPosition(side * 0.15, 0.78, 0); root.addChild(hip); joints.push(hip);
     makeLimb(hip, 'Thigh', -0.25, 0.56, limbMat, 0.16);
     const knee = new pc.Entity('Knee joint'); knee.setLocalPosition(0, -0.5, 0); hip.addChild(knee); joints.push(knee);
     makeLimb(knee, 'Shin', -0.23, 0.52, limbMat, 0.12);
   }
+  let weapon: pc.Entity;
+  if (!civilian) {
+    weapon = new pc.Entity('Rifle');
+    const gunMat = material(new pc.Color(0.055, 0.065, 0.07), 0.72, 0.8);
+    const receiver = new pc.Entity('Rifle receiver');
+    receiver.addComponent('render', { type: 'box', material: gunMat });
+    receiver.setLocalScale(0.16, 0.17, 0.58); receiver.setLocalPosition(0, -0.22, 0.23); weapon.addChild(receiver);
+    const barrel = new pc.Entity('Rifle barrel');
+    barrel.addComponent('render', { type: 'cylinder', material: gunMat });
+    barrel.setLocalScale(0.045, 0.32, 0.045); barrel.setLocalEulerAngles(90, 0, 0); barrel.setLocalPosition(0, -0.2, 0.66); weapon.addChild(barrel);
+    const stock = new pc.Entity('Rifle stock');
+    stock.addComponent('render', { type: 'box', material: gunMat });
+    stock.setLocalScale(0.13, 0.14, 0.24); stock.setLocalPosition(0, -0.21, -0.15); weapon.addChild(stock);
+    weapon.setLocalPosition(0, -0.03, 0.06); rightElbow.addChild(weapon);
+  } else {
+    weapon = new pc.Entity('No weapon');
+    root.addChild(weapon);
+  }
   const group = z > -9 ? 0 : 1;
   root.enabled = group === 0;
-  targets.push({ entity: root, alive: true, elite, civilian, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false });
+  targets.push({ entity: root, alive: true, elite, civilian, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false, weapon, rightShoulder, rightElbow });
 }
 makeTarget(-2.1, 0, -3.8);
 makeTarget(1.8, 0, -5.2);
