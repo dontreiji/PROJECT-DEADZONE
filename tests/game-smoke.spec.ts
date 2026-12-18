@@ -1,0 +1,46 @@
+import { test, expect } from '@playwright/test';
+
+test('carrega a interface e inicializa o canvas 3D', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+
+  await page.goto('/');
+  await expect(page).toHaveTitle(/PROJECT: DEADZONE/);
+  await expect(page.locator('#game')).toBeVisible();
+  await expect(page.locator('#intro')).toBeVisible();
+
+  const canvasSize = await page.locator('#game').evaluate((canvas: HTMLCanvasElement) => {
+    const rect = canvas.getBoundingClientRect();
+    return { width: rect.width, height: rect.height };
+  });
+  expect(canvasSize.width).toBeGreaterThan(0);
+  expect(canvasSize.height).toBeGreaterThan(0);
+  expect(pageErrors).toEqual([]);
+});
+
+test('inicia uma corrida e alterna cobertura', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+
+  await page.goto('/');
+  await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
+
+  await expect(page.locator('#intro')).toBeHidden();
+  await expect(page.locator('#stats')).toContainText('VIDAS:');
+
+  const cover = page.getByRole('button', { name: /ENTRAR EM COVER/ });
+  await expect(cover).toBeVisible();
+  await cover.click();
+  await expect(page.locator('#cover')).toContainText('SAIR DO COVER');
+  await page.locator('#cover').click();
+  await expect(page.locator('#cover')).toContainText('ENTRAR EM COVER');
+
+  expect(pageErrors).toEqual([]);
+});
+
+test('informa corretamente que WebXR ainda não está disponível', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'MODO VR' }).click();
+  await expect(page.locator('#vrNotice')).toContainText('ainda estão em desenvolvimento');
+  await expect(page.locator('#intro')).toBeVisible();
+});
