@@ -119,6 +119,8 @@ describe('boss unlock and achievement persistence', () => {
   it('uses the chosen unlocked boss first and alternates on the next stage', () => {
     expect(bossForStage(1,'titan',['titan','cerberus'])).toBe('titan');
     expect(bossForStage(2,'titan',['titan','cerberus'])).toBe('cerberus');
+    expect(bossForStage(2,'titan',['titan','cerberus'],2)).toBe('titan');
+    expect(bossForStage(3,'titan',['titan','cerberus'],2)).toBe('cerberus');
     expect(bossForStage(1,'titan',['cerberus'])).toBe('cerberus');
   });
 
