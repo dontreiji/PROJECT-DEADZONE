@@ -349,7 +349,7 @@ app.on('update', (dt: number) => {
         target.spawnElapsed += dt;
         const progress = pc.math.clamp(target.spawnElapsed / 0.85, 0, 1);
         const easedSpawn = progress * progress * (3 - 2 * progress);
-        target.entity.setPosition(target.spawnFrom.clone().lerp(target.spawnTo, easedSpawn));
+        target.entity.setPosition(new pc.Vec3().lerp(target.spawnFrom, target.spawnTo, easedSpawn));
         if (progress >= 1) target.spawning = false;
       }
     }
