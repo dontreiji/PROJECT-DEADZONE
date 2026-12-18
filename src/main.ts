@@ -1869,8 +1869,8 @@ app.on('update', (dt: number) => {
       const activeModel=currentBossKind==='hydra'?hydraModel:activeModel;
       const activeBody=currentBossKind==='hydra'?hydraBody:activeBody;
       const headSpacing=currentBossKind==='hydra'?.48:.72;
-      if(cerberusEntering){cerberusEnterTime+=dt;const enter=Math.min(1,cerberusEnterTime/1.15),ease=enter*enter*(3-2*enter);boss.setPosition(0,-1.35*(1-ease),-16);activeHeads.forEach((h,i)=>{if(h.root.enabled)h.root.setLocalEulerAngles(-12+Math.sin(cerberusEnterTime*9+i)*8,0,(i-1)*5);});if(cerberusEnterTime>=1.15){cerberusEntering=false;boss.setPosition(0,0,-16);activeHeads.forEach(h=>h.root.setLocalEulerAngles(0,0,0));message.textContent='CERBERUS EMERGIU — TRÊS CABEÇAS, TRÊS PADRÕES DE ATAQUE!';}}
-      else if(cerberusTransforming){
+      if(cerberusEntering){cerberusEnterTime+=dt;const enter=Math.min(1,cerberusEnterTime/1.15),ease=enter*enter*(3-2*enter);boss.setPosition(0,-1.35*(1-ease),-16);activeHeads.forEach((h,i)=>{if(h.root.enabled)h.root.setLocalEulerAngles(-12+Math.sin(cerberusEnterTime*9+i)*8,0,(i-1)*5);});if(cerberusEnterTime>=1.15){cerberusEntering=false;boss.setPosition(0,0,-16);activeHeads.forEach(h=>h.root.setLocalEulerAngles(0,0,0));message.textContent=currentBossKind==='hydra'?'HYDRA EMERGIU — CINCO CABEÇAS, CINCO PADRÕES DE ATAQUE!':'CERBERUS EMERGIU — TRÊS CABEÇAS, TRÊS PADRÕES DE ATAQUE!';}}
+      else if(currentBossKind==='cerberus'&&cerberusTransforming){
         cerberusTransformTime+=dt;
         const t=Math.min(1,cerberusTransformTime/1.55),pulse=1+Math.sin(cerberusTransformTime*28)*.035;
         activeModel.setLocalScale(.9+t*.1*pulse,.9+t*.1*pulse,.9+t*.1*pulse);
@@ -1879,35 +1879,35 @@ app.on('update', (dt: number) => {
         if(cerberusTransformTime>=1.55){cerberusTransforming=false;activeModel.setLocalScale(1,1,1);activeBody.setLocalEulerAngles(90,0,0);bossPhase='idle';bossPhaseTime=0;message.textContent='FÚRIA ATIVA — ACERTE AS MANDÍBULAS QUANDO AS CABEÇAS ATACAREM!';}
       }else{
         bossPhaseTime+=dt;
-        const liveHeads=cerberusHeadGroups.filter(h=>h.root.enabled);
+        const liveHeads=activeHeads.filter(h=>h.root.enabled);
         if(bossPhase==='idle'&&bossPhaseTime>=.95){
-          cerberusAttackHead=cerberusAttackCount%3;
-          if(!cerberusHeadGroups[cerberusAttackHead].root.enabled)cerberusAttackHead=liveHeads[cerberusAttackCount%liveHeads.length]?.index??0;
+          cerberusAttackHead=cerberusAttackCount%activeHeads.length;
+          if(!activeHeads[cerberusAttackHead].root.enabled)cerberusAttackHead=liveHeads[cerberusAttackCount%liveHeads.length]?.index??0;
           bossPhase='windup';bossPhaseTime=0;
-          const attackName=cerberusAttackHead===0?'BAFO INCENDIÁRIO':cerberusAttackHead===1?'URRO DE CHOQUE':'JATO DE ÁCIDO';
-          message.textContent='CERBERUS PREPARA '+attackName+' — ENTRE EM COVER!';showCerberusAttackMarker(cerberusHeadGroups[cerberusAttackHead].root);
+          const attackName=currentBossKind==='hydra'?['RAJADA DE ESPINHOS','SEIVA CORROSIVA','GOLPE DE RAIZ','ESPOROS TÓXICOS','MORDIDA DUPLA'][cerberusAttackHead]:(cerberusAttackHead===0?'BAFO INCENDIÁRIO':cerberusAttackHead===1?'URRO DE CHOQUE':'JATO DE ÁCIDO');
+          message.textContent=(currentBossKind==='hydra'?'HYDRA PREPARA ':'CERBERUS PREPARA ')+attackName+' — ENTRE EM COVER!';showCerberusAttackMarker(activeHeads[cerberusAttackHead].root);
         }else if(bossPhase==='windup'){
-          const head=cerberusHeadGroups[cerberusAttackHead];
+          const head=activeHeads[cerberusAttackHead];
           if(head?.root.enabled){head.root.setLocalEulerAngles(-42*Math.min(1,bossPhaseTime/.82),0,0);head.mouth.setLocalScale(.28,.16,.12);}
           showCerberusAttackMarker(head.root);
-          if(bossPhaseTime>=.82){bossPhase='charge';bossPhaseTime=0;clearBossAttackMarker();message.textContent='CERBERUS ATACA! COVER!';}
+          if(bossPhaseTime>=.82){bossPhase='charge';bossPhaseTime=0;clearBossAttackMarker();message.textContent=currentBossKind==='hydra'?'HYDRA ATACA! COVER!':'CERBERUS ATACA! COVER!';}
         }else if(bossPhase==='charge'){
-          const head=cerberusHeadGroups[cerberusAttackHead];
-          if(head?.root.enabled)head.root.setLocalPosition((cerberusAttackHead-1)*.72,2.28+Math.sin(bossPhaseTime*25)*.08,1.02);
+          const head=activeHeads[cerberusAttackHead];
+          if(head?.root.enabled)head.root.setLocalPosition((cerberusAttackHead-(activeHeads.length-1)/2)*headSpacing,2.28+Math.sin(bossPhaseTime*25)*.08,1.02);
           if(bossPhaseTime>=.34){
             const headPos=head?.root.getPosition()??boss.getPosition();
-            spawnTracer(headPos,camera.getPosition().clone(),cerberusBreathMats[cerberusAttackHead],.075,.16);
-            if(!inCover){lives=Math.max(0,lives-1);message.textContent='ATAQUE DO CERBERUS ATINGIU VOCÊ! -1 VIDA';if(lives<=0)showRunEnd();updateHud();}
-            else message.textContent='ATAQUE DO CERBERUS BLOQUEADO PELA COBERTURA!';
+            spawnTracer(headPos,camera.getPosition().clone(),(currentBossKind==='hydra'?hydraBreathMat:cerberusBreathMats[cerberusAttackHead]),.075,.16);
+            if(!inCover){lives=Math.max(0,lives-1);message.textContent=currentBossKind==='hydra'?'ATAQUE DA HYDRA ATINGIU VOCÊ! -1 VIDA':'ATAQUE DO CERBERUS ATINGIU VOCÊ! -1 VIDA';if(lives<=0)showRunEnd();updateHud();}
+            else message.textContent=currentBossKind==='hydra'?'ATAQUE DA HYDRA BLOQUEADO PELA COBERTURA!':'ATAQUE DO CERBERUS BLOQUEADO PELA COBERTURA!';
             clearBossAttackMarker();bossPhase='recovery';bossPhaseTime=0;cerberusAttackCount++;
           }
         }else if(bossPhase==='recovery'){
-          const head=cerberusHeadGroups[cerberusAttackHead];
-          if(head?.root.enabled){head.root.setLocalEulerAngles(0,0,0);head.root.setLocalPosition((cerberusAttackHead-1)*.72,2.28,.62);head.mouth.setLocalScale(.28,.075,.08);}
-          clearBossAttackMarker();if(bossPhaseTime>=.62){bossPhase='vulnerable';bossPhaseTime=0;const exposed=cerberusHeadGroups[cerberusAttackHead];if(exposed?.root.enabled){exposed.root.setLocalEulerAngles(-14,0,0);exposed.mouth.setLocalScale(.28,.16,.12);}message.textContent=cerberusForm===1?'MANDÍBULA EXPOSTA — ATAQUE UMA DAS CABEÇAS!':'DUAS CABEÇAS EM FÚRIA — APROVEITE A ABERTURA!';}
-        }else if(bossPhase==='vulnerable'&&bossPhaseTime>=1.35){clearBossAttackMarker();const exposed=cerberusHeadGroups[cerberusAttackHead];if(exposed?.root.enabled){exposed.root.setLocalEulerAngles(0,0,0);exposed.mouth.setLocalScale(.28,.075,.08);}
-          bossPhase='idle';bossPhaseTime=0;cerberusHeadGroups.forEach(h=>{if(h.root.enabled)h.root.setLocalPosition((h.index-1)*.72,2.28,.62);});
-          message.textContent='CERBERUS PREPARA O PRÓXIMO ATAQUE...';
+          const head=activeHeads[cerberusAttackHead];
+          if(head?.root.enabled){head.root.setLocalEulerAngles(0,0,0);head.root.setLocalPosition((cerberusAttackHead-(activeHeads.length-1)/2)*headSpacing,2.28,.62);head.mouth.setLocalScale(.28,.075,.08);}
+          clearBossAttackMarker();if(bossPhaseTime>=.62){bossPhase='vulnerable';bossPhaseTime=0;const exposed=activeHeads[cerberusAttackHead];if(exposed?.root.enabled){exposed.root.setLocalEulerAngles(-14,0,0);exposed.mouth.setLocalScale(.28,.16,.12);}message.textContent=currentBossKind==='hydra'?'GARGANTA EXPOSTA — ATIRE NA CABEÇA MARCADA!':cerberusForm===1?'MANDÍBULA EXPOSTA — ATAQUE UMA DAS CABEÇAS!':'DUAS CABEÇAS EM FÚRIA — APROVEITE A ABERTURA!';}
+        }else if(bossPhase==='vulnerable'&&bossPhaseTime>=1.35){clearBossAttackMarker();const exposed=activeHeads[cerberusAttackHead];if(exposed?.root.enabled){exposed.root.setLocalEulerAngles(0,0,0);exposed.mouth.setLocalScale(.28,.075,.08);}
+          bossPhase='idle';bossPhaseTime=0;activeHeads.forEach(h=>{if(h.root.enabled)h.root.setLocalPosition((h.index-(activeHeads.length-1)/2)*headSpacing,2.28,.62);});
+          message.textContent=currentBossKind==='hydra'?'HYDRA PREPARA A PRÓXIMA INVESTIDA...':'CERBERUS PREPARA O PRÓXIMO ATAQUE...';
         }
       }
     }else{
