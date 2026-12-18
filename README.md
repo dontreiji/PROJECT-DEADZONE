@@ -24,7 +24,7 @@ A autenticação usa Supabase Auth; senhas nunca são gravadas em localStorage n
 1. Crie um projeto no Supabase.
 2. Abra o SQL Editor e execute `supabase/schema.sql`.
 3. Em Authentication, habilite cadastro por e-mail e defina se a confirmação de e-mail será obrigatória.
-4. Em Project Settings → API, copie a Project URL e a chave publicável/anon.
+4. Em Project Settings → API, copie a Project URL e a chave publicável/anon. Em Authentication → URL Configuration, configure como Site URL `https://dontreiji.github.io/PROJECT-DEADZONE/` e adicione essa URL e `http://localhost:5173/**` à lista de Redirect URLs.
 5. Para desenvolvimento local, copie `.env.example` para `.env.local` e preencha:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
