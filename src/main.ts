@@ -1200,7 +1200,7 @@ let lifetimeKills=Math.max(0,Number(localStorage.getItem('deadzoneLifetimeKills'
 let lifetimeDiamonds=Math.max(0,Number(localStorage.getItem('deadzoneLifetimeDiamonds')||'0')||0);
 let developerBossOverride:BossId|null=null;
 let developerTestMode=false;
-let firstBossChoice:BossId=(localStorage.getItem('deadzoneFirstBoss')==='titan'?'titan':'cerberus');
+let firstBossChoice:BossId=(localStorage.getItem('deadzoneFirstBoss')==='titan'?'titan':localStorage.getItem('deadzoneFirstBoss')==='hydra'?'hydra':'cerberus');
 let firstBossStage=Math.max(1,Math.floor(Number(localStorage.getItem('deadzoneFirstBossStage')||'1')||1));
 
 type Cosmetic={id:string;name:string;price:number;color:string;accent:string};
@@ -1336,6 +1336,7 @@ const achievementCatalog:{id:string;title:string;description:string}[]=[
  {id:'ten_diamonds',title:'CAÇADOR DE RELÍQUIAS',description:'Encontre 10 diamantes secretos.'},
  {id:'cerberus_slayer',title:'TRÊS VEZES MENOS PERIGOSO',description:'Derrote CERBERUS pela primeira vez.'},
  {id:'titan_slayer',title:'QUEDA DO COLOSSO',description:'Derrote TITAN-01 pela primeira vez.'},
+ {id:'hydra_slayer',title:'CORTA-RAÍZES',description:'Derrote HYDRA pela primeira vez.'},
  {id:'boss_collector',title:'DOSSIÊ COMPLETO',description:'Derrote todos os chefes disponíveis.'},
  {id:'five_stages',title:'VETERANO DA ZONA',description:'Alcance o quinto estágio.'}
 ];
@@ -1362,29 +1363,28 @@ function updateBossChoiceUI(){
  const unlocked=bossProgress.defeated;
  bossFirstChoice.innerHTML='';
  if(!unlocked.length){const o=document.createElement('option');o.value='cerberus';o.textContent='DERROTE UM CHEFÃO PARA DESBLOQUEAR A ESCOLHA';bossFirstChoice.appendChild(o);bossFirstChoice.disabled=true;bossRelicStatus.textContent='RELÍQUIAS: NENHUMA';return;}
- for(const id of unlocked){const o=document.createElement('option');o.value=id;o.textContent=id==='cerberus'?'CERBERUS':'TITAN-01';bossFirstChoice.appendChild(o);}
+ for(const id of unlocked){const o=document.createElement('option');o.value=id;o.textContent=id==='cerberus'?'CERBERUS':id==='hydra'?'HYDRA':'TITAN-01';bossFirstChoice.appendChild(o);}
  bossFirstChoice.disabled=false;
  if(!unlocked.includes(firstBossChoice)){firstBossChoice=unlocked[0];firstBossStage=Math.max(1,Math.floor(Number(localStorage.getItem('deadzoneStage')||'1')||1));localStorage.setItem('deadzoneFirstBoss',firstBossChoice);localStorage.setItem('deadzoneFirstBossStage',String(firstBossStage));}
  bossFirstChoice.value=firstBossChoice;
- const relics=bossProgress.abilities.map(id=>id==='cerberus_hunt'?'NÚCLEO DE CAÇA (+1 DANO A CHEFES)':'REATOR DE EMERGÊNCIA (+1 VIDA INICIAL)');bossRelicStatus.textContent='RELÍQUIAS: '+(relics.join(' · ')||'NENHUMA');
+ const legacyRelics=bossProgress.abilities.map(id=>id==='cerberus_hunt'?'NÚCLEO DE CAÇA (+1 DANO A CHEFES)':'REATOR DE EMERGÊNCIA (+1 VIDA INICIAL)');const ammoRelics=bossProgress.ammoUnlocked.map(element=>'MUNIÇÃO '+elementalAmmoName(element));bossRelicStatus.textContent='RECOMPENSAS: '+([...legacyRelics,...ammoRelics].join(' · ')||'NENHUMA');
 }
 function registerBossDefeat(id:BossId){
  if(developerTestMode)return;
  const firstClear=!bossProgress.defeated.includes(id);
  if(firstClear){
   bossProgress.defeated.push(id);
-  const relic=id==='cerberus'?'cerberus_hunt':'titan_reactor';
-  if(!bossProgress.abilities.includes(relic))bossProgress.abilities.push(relic);
+  const ammo=ammoRewardForBoss(id);if(!bossProgress.ammoUnlocked.includes(ammo))bossProgress.ammoUnlocked.push(ammo);
   persistBossProgress();
-  awardAchievement(id==='cerberus'?'cerberus_slayer':'titan_slayer');
-  stageClearReward.textContent=id==='cerberus'?'ITEM ESPECIAL: NÚCLEO DE CAÇA — HABILIDADE PERMANENTE: +1 DANO CONTRA CHEFES.':'ITEM ESPECIAL: REATOR DE EMERGÊNCIA — HABILIDADE PERMANENTE: +1 VIDA NO INÍCIO DE CADA CORRIDA.';
-  message.textContent=id==='cerberus'?'RELÍQUIA OBTIDA: NÚCLEO DE CAÇA — +1 DANO CONTRA CHEFES':'RELÍQUIA OBTIDA: REATOR DE EMERGÊNCIA — +1 VIDA NO INÍCIO DA CORRIDA';
+  awardAchievement(id==='cerberus'?'cerberus_slayer':id==='hydra'?'hydra_slayer':'titan_slayer');
+  stageClearReward.textContent='ITEM ESPECIAL: MUNIÇÃO '+elementalAmmoName(ammo).toUpperCase()+' — 4 DISPAROS POR CORRIDA. FRAQUEZA EXPLORADA: '+(ammo==='emp'?'TITAN-01 / METAL':ammo==='fire'?'HYDRA / MADEIRA':'CERBERUS / FOGO')+'.';
+  message.textContent='NOVA MUNIÇÃO ELEMENTAL DESBLOQUEADA: '+elementalAmmoName(ammo);
  }
- if(bossProgress.defeated.includes('cerberus')&&bossProgress.defeated.includes('titan'))awardAchievement('boss_collector');
+ if(['cerberus','titan','hydra'].every(id=>bossProgress.defeated.includes(id as BossId)))awardAchievement('boss_collector');
  updateBossChoiceUI();
 }
 function setFirstBossChoice(id:string){
- if(id!=='cerberus'&&id!=='titan')return;
+ if(id!=='cerberus'&&id!=='titan'&&id!=='hydra')return;
  if(!bossProgress.defeated.includes(id))return;
  firstBossChoice=id;firstBossStage=Math.max(1,Math.floor(Number(localStorage.getItem('deadzoneStage')||'1')||1));localStorage.setItem('deadzoneFirstBoss',id);localStorage.setItem('deadzoneFirstBossStage',String(firstBossStage));
 }
@@ -1473,10 +1473,11 @@ function updateHud() {
   renderAmmoRack();
   const remaining=countRemainingThreats(targets,currentGroup,selectedRoute);
   const shownAmmo=equippedRunWeapon==='sniper'?sniperAmmo:equippedRunWeapon==='shotgun'?shotgunAmmo:ammo;const shownWeapon=equippedRunWeapon==='sniper'?'SNIPER':equippedRunWeapon==='shotgun'?'SHOTGUN':'PISTOLA';
-   stats.innerHTML = 'VIDAS: '+lives+'<br>AMEAÇAS: '+remaining+'<br>PONTUAÇÃO: '+score+'<br>SUPRIMENTOS: '+coins+'<br>'+shownWeapon+': '+shownAmmo+(equippedRunWeapon==='pistol'?' / ∞':'');
+   const elementHud=selectedElementAmmo&&elementalAmmo[selectedElementAmmo]>0?'<br>ELEMENTAL [Q]: '+elementalAmmoName(selectedElementAmmo)+' ×'+elementalAmmo[selectedElementAmmo]:'<br>ELEMENTAL [Q]: '+(bossProgress.ammoUnlocked.length?'TROQUE':'BLOQUEADA');
+   stats.innerHTML = 'VIDAS: '+lives+'<br>AMEAÇAS: '+remaining+'<br>PONTUAÇÃO: '+score+'<br>SUPRIMENTOS: '+coins+'<br>'+shownWeapon+': '+shownAmmo+(equippedRunWeapon==='pistol'?' / ∞':'')+elementHud;
   updateCosmeticHud();
   bossHud.style.display = bossActive ? 'block' : 'none';
-  const bossMaxHp=currentBossKind==='cerberus'?(cerberusForm===1?3:12):14;
+  const bossMaxHp=currentBossKind==='cerberus'?(cerberusForm===1?3:12):currentBossKind==='hydra'?10:14;
   bossHealthFill.style.width = `${Math.max(0, bossHP / bossMaxHp) * 100}%`;
   bossHealthText.textContent = `${bossHP} / ${bossMaxHp}`;
   coverButton.textContent = coverMode === 'hold'
