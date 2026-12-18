@@ -38,3 +38,25 @@ export function nextStageNumber(currentStage: number): number {
   const normalized = Number.isFinite(currentStage) ? Math.max(1, Math.floor(currentStage)) : 1;
   return normalized + 1;
 }
+
+export type BossPhase = 'idle' | 'windup' | 'charge' | 'recovery' | 'vulnerable';
+
+/** Boss damage is legal only during the exposed-core window. */
+export function applyBossDamage(
+  currentHp: number,
+  damage: number,
+  phase: BossPhase,
+  maximumHp = 14
+): number {
+  const hp = Number.isFinite(currentHp) ? Math.min(maximumHp, Math.max(0, currentHp)) : maximumHp;
+  if (phase !== 'vulnerable' || !Number.isFinite(damage) || damage <= 0) return hp;
+  return Math.max(0, hp - damage);
+}
+
+/** A stationary hostile outside spawn/attack animation for too long is considered stalled. */
+export function isThreatStalled(
+  stationarySeconds: number,
+  thresholdSeconds = 7
+): boolean {
+  return Number.isFinite(stationarySeconds) && stationarySeconds >= thresholdSeconds;
+}
