@@ -742,7 +742,7 @@ function scheduleMusicStep(time: number, step: number, bpm: number, intensity: n
   }
 }
 function updateProceduralMusic(dt: number) {
-  if (!active || !musicContext || !musicEnabled || musicContext.state !== 'running') return;
+  if ((!active && !buffSelectionOpen) || !musicContext || !musicEnabled || musicContext.state !== 'running') return;
   const progression = Math.min(1, eliminated / 7 + (currentGroup ? 0.18 : 0));
   const bossMode = bossMusicMode || (bossActive && boss.enabled);
   const targetBpm = bossMode ? 156 : 112 + progression * 32;
@@ -804,11 +804,11 @@ let lives = 3, coins = 0, ammo = 12, eliminated = 0, score = 0, inCover = false,
 let walletGold=Number(localStorage.getItem('deadzoneGold')||'0'),diamonds=Number(localStorage.getItem('deadzoneDiamonds')||'0');
 type Cosmetic={id:string;name:string;price:number;color:string;accent:string};
 const pistolSkins:Cosmetic[]=[
-{id:'service',name:'SERVICE BLACK',price:0,color:'#252c32',accent:'#aab5bd'},
-{id:'tactical',name:'TACTICAL SAND',price:180,color:'#b59a69',accent:'#e5d4a7'},
-{id:'crimson',name:'CRIMSON EDGE',price:320,color:'#8d1720',accent:'#ff6868'},
-{id:'arctic',name:'ARCTIC OPS',price:420,color:'#b9d6df',accent:'#fff'},
-{id:'neon',name:'NEON CIRCUIT',price:650,color:'#20283b',accent:'#4af4e8'}];
+{id:'service',name:'SERVICE BLACK',price:0,color:'#343b42',accent:'#d2d9df'},
+{id:'tactical',name:'TACTICAL BRONZE',price:180,color:'#80613c',accent:'#e4c28b'},
+{id:'crimson',name:'CRIMSON TITANIUM',price:320,color:'#67252c',accent:'#d7a4a7'},
+{id:'arctic',name:'ARCTIC CHROME',price:420,color:'#9eafb9',accent:'#f1f7fa'},
+{id:'neon',name:'MIDNIGHT DAMASCUS',price:650,color:'#252b36',accent:'#8cbed0'}];
 const outfitSkins:Cosmetic[]=[
 {id:'police',name:'POLICIAL PADRÃO',price:0,color:'#244d83',accent:'#91c8ff'},
 {id:'urban',name:'URBAN GHOST',price:8,color:'#424c58',accent:'#b9c5d0'},
@@ -877,7 +877,10 @@ const svg=playerPortrait.querySelector('svg')!;
 svg.querySelector('#outfitDetails')?.remove();
 const details:Record<string,string>={"police":"<path d=\"M40 104L54 93L70 112L86 93L101 104L94 132L46 132Z\" fill=\"#18365b\" stroke=\"#91c8ff\" stroke-width=\"2\"/><path d=\"M61 111H79V128H61Z\" fill=\"#17212b\"/><path d=\"M48 124H92\" stroke=\"#d7e8f4\" stroke-width=\"3\"/>","urban":"<path d=\"M36 96L52 86L70 108L88 86L105 98L113 130L96 143L88 118H52L44 143L27 130Z\" fill=\"#343f4c\" stroke=\"#c5d2dc\" stroke-width=\"3\"/><path d=\"M53 108L70 124L87 108\" fill=\"none\" stroke=\"#d9e2e8\" stroke-width=\"4\"/><path d=\"M45 135H95M53 94L47 119M87 94L93 119\" stroke=\"#111820\" stroke-width=\"4\"/>","hazmat":"<path d=\"M42 38Q70 -2 98 38L94 81L105 99L126 137L101 149L91 121H49L39 149L14 137L35 99L46 81Z\" fill=\"#c49a24\" stroke=\"#f5e8a4\" stroke-width=\"3\"/><path d=\"M50 43Q70 24 90 43L87 69Q70 84 53 69Z\" fill=\"#28343b\" stroke=\"#f2e5a5\" stroke-width=\"3\"/><path d=\"M57 59H83V70H57Z\" fill=\"#8de4eb\"/><path d=\"M55 109H85V132H55Z\" fill=\"#e7d58a\" stroke=\"#6d5720\" stroke-width=\"3\"/>","stealth":"<path d=\"M39 52Q37 7 70 6Q104 8 101 52L92 82L111 99L127 139L100 150L88 119H52L40 150L13 139L29 99L49 82Z\" fill=\"#151c25\" stroke=\"#617080\" stroke-width=\"3\"/><path d=\"M48 46Q70 31 92 46L88 63H52Z\" fill=\"#060b11\"/><path d=\"M54 105L70 120L86 105M70 120V151\" stroke=\"#778899\" stroke-width=\"4\"/>","redline":"<path d=\"M36 96L52 82L70 105L88 82L105 96L128 133L103 150L90 119H50L37 150L12 133Z\" fill=\"#76232d\" stroke=\"#f1a0a0\" stroke-width=\"3\"/><path d=\"M43 24L70 9L97 24L92 51H48Z\" fill=\"#252b34\" stroke=\"#ef9a9a\" stroke-width=\"3\"/><path d=\"M49 42H91\" stroke=\"#e5b4b4\" stroke-width=\"5\"/><path d=\"M58 111L70 125L82 111\" fill=\"none\" stroke=\"#f1a0a0\" stroke-width=\"4\"/>"};
 const layer=document.createElementNS('http://www.w3.org/2000/svg','g');layer.setAttribute('id','outfitDetails');layer.innerHTML=details[equippedOutfit]||details.police;svg.appendChild(layer);
- pistolSkinArt.style.setProperty('--gun-color',g.color);pistolSkinArt.style.setProperty('--gun-accent',g.accent);
+ pistolSkinArt.style.setProperty('--gun-color',g.color);pistolSkinArt.style.setProperty('--gun-accent',g.accent);pistolSkinArt.dataset.skin=equippedPistol;
+ const gunSvg=pistolSkinArt.querySelector('svg')!;gunSvg.querySelector('#gunEngraving')?.remove();
+ const engravings:Record<string,string>={service:'<path d="M62 49H190M62 56H175" stroke="#e4e9ec" stroke-width="2" opacity=".7"/><path d="M160 43L174 58L188 43" fill="none" stroke="#d8e0e5" stroke-width="2"/>',tactical:'<path d="M68 47L88 60L108 47L128 60L148 47L168 60L188 47" fill="none" stroke="#f0d4a2" stroke-width="3"/><path d="M112 92L132 112L145 102" fill="none" stroke="#e8c58e" stroke-width="3"/>',crimson:'<path d="M70 46L110 62L145 44L185 61" fill="none" stroke="#f2b2b6" stroke-width="3"/><path d="M151 46L164 58L177 46" fill="none" stroke="#fff" stroke-width="2"/>',arctic:'<path d="M65 48H195M75 54H185M95 42V60M165 42V60" stroke="#f5fbff" stroke-width="2"/><circle cx="200" cy="52" r="5" fill="#fff"/>',neon:'<path d="M67 47L90 60L113 47L136 60L159 47L182 60L205 47" fill="none" stroke="#9bd7e9" stroke-width="3"/><path d="M120 90L130 100L140 90" fill="none" stroke="#d7f7ff" stroke-width="3"/>'};
+ const engraving=document.createElementNS('http://www.w3.org/2000/svg','g');engraving.id='gunEngraving';engraving.innerHTML=engravings[equippedPistol]||engravings.service;gunSvg.appendChild(engraving);
  playerPortrait.classList.toggle('in-cover',inCover);currencyHud.textContent=`GOLD ${walletGold}  ◆  DIAMANTES ${diamonds}`;
  playerPortrait.setAttribute('aria-label',`Protagonista ${o.name}, ${inCover?'em cover':'em pé'}`);
 }
@@ -894,17 +897,34 @@ function renderShop(){
 function openShop(){renderShop();shopPanel.style.display='grid';if(active)document.exitPointerLock?.();}
 function closeShopPanel(){shopPanel.style.display='none';if(active)canvas.requestPointerLock?.();}
 function awardRunGold(){if(runFinished)return;runFinished=true;const earned=Math.max(25,Math.floor(score/35)+bonusRunGold);walletGold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;}
+let buffFocusIndex=0;
+function selectBuffFocus(index:number){
+ const buttons=[...buffChoices.querySelectorAll<HTMLButtonElement>('button')];
+ if(!buttons.length)return;
+ buffFocusIndex=(index+buttons.length)%buttons.length;
+ buttons.forEach((b,i)=>{b.classList.toggle('keyboard-selected',i===buffFocusIndex);b.setAttribute('aria-pressed',String(i===buffFocusIndex));});
+ buttons[buffFocusIndex].focus({preventScroll:true});
+}
+function confirmBuffSelection(){
+ const buttons=[...buffChoices.querySelectorAll<HTMLButtonElement>('button')];
+ buttons[buffFocusIndex]?.click();
+}
 function showBuffSelection(segment:number,after:()=>void){
  if(buffSelectionOpen)return;buffSelectionOpen=true;active=false;
+ document.exitPointerLock?.();
  const opts=[
  {id:'quick',name:'QUICKDRAW',desc:'Recarga 30% mais rápida.',apply:()=>reloadSpeedMultiplier*=.7},
  {id:'deadeye',name:'DEADEYE',desc:'Pontuação de combate +20%.',apply:()=>scoreMultiplier*=1.2},
  {id:'overdrive',name:'OVERDRIVE',desc:'Dano ao TITAN-01 +1 por disparo.',apply:()=>bossDamage++},
  {id:'scavenger',name:'SCAVENGER',desc:'+100 Gold ao fim da corrida.',apply:()=>bonusRunGold+=100},
  {id:'medic',name:'FIELD MEDIC',desc:'Recupere 1 vida (máximo 5).',apply:()=>lives=Math.min(5,lives+1)}];
- buffPanel.style.display='grid';buffChoices.innerHTML=opts.map(x=>`<button data-buff="${x.id}"><b>${x.name}</b><span>${x.desc}</span></button>`).join('');
- buffChoices.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.addEventListener('click',()=>{opts.find(x=>x.id===b.dataset.buff)!.apply();runBuffs.add(b.dataset.buff!);buffPanel.style.display='none';buffSelectionOpen=false;active=true;updateHud();after();}));
- message.textContent=`SEGMENTO ${segment+1} CONCLUÍDO — ESCOLHA UM BUFF`;
+ buffPanel.style.display='grid';buffChoices.innerHTML=opts.map(x=>`<button type="button" data-buff="${x.id}"><b>${x.name}</b><span>${x.desc}</span></button>`).join('');
+ buffChoices.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.addEventListener('click',()=>{
+  const chosen=opts.find(x=>x.id===b.dataset.buff);if(!chosen)return;
+  chosen.apply();runBuffs.add(chosen.id);buffPanel.style.display='none';buffSelectionOpen=false;active=true;updateHud();after();
+ }));
+ buffFocusIndex=0;selectBuffFocus(0);
+ message.textContent=`SEGMENTO ${segment+1} CONCLUÍDO — ESCOLHA UM BUFF (WASD / SETAS + ENTER)`;
 }
 function updateHud() {
   renderAmmoRack();
@@ -1189,8 +1209,16 @@ document.addEventListener('mousemove', (event) => {
   yaw -= event.movementX * sensitivity;
   pitch = pc.math.clamp(pitch - event.movementY * sensitivity, -maxPitch, maxPitch);
   camera.setEulerAngles(pitch, yaw, 0);
+  const aimX=pc.math.clamp(-yaw*1.35,-30,30),aimY=pc.math.clamp(pitch*1.05,-18,18);
+  pistolSkinArt.style.setProperty('--aim-x',aimX+'px');pistolSkinArt.style.setProperty('--aim-y',aimY+'px');
 });
 window.addEventListener('keydown', (event) => {
+  if(buffSelectionOpen){
+    const moves:Record<string,number>={ArrowLeft:-1,KeyA:-1,ArrowRight:1,KeyD:1,ArrowUp:-2,KeyW:-2,ArrowDown:2,KeyS:2};
+    if(event.code in moves){event.preventDefault();selectBuffFocus(buffFocusIndex+moves[event.code]);return;}
+    if(event.code==='Enter'||event.code==='NumpadEnter'){event.preventDefault();confirmBuffSelection();return;}
+    return;
+  }
   if (event.code === 'Space') {
     event.preventDefault();
     if (coverMode === 'hold') beginCoverHold('keyboard'); else if (!event.repeat) toggleCover();
