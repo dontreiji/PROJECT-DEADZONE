@@ -147,7 +147,7 @@ export function calculateKillScore(base: number, headshot: boolean, reflex: numb
 
 export interface AchievementState { unlocked: string[]; }
 export function normalizeAchievements(value: unknown): AchievementState {
-  const known = new Set(['first_blood','headshot','medic_rescue','hundred_kills','ten_diamonds','cerberus_slayer','titan_slayer','boss_collector','five_stages']);
+  const known = new Set(['first_blood','headshot','medic_rescue','hundred_kills','ten_diamonds','cerberus_slayer','titan_slayer','hydra_slayer','boss_collector','five_stages']);
   const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const unlocked = Array.isArray(raw.unlocked) ? raw.unlocked.filter((id): id is string => typeof id === 'string' && known.has(id)) : [];
   return { unlocked: [...new Set(unlocked)] };
