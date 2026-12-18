@@ -1,5 +1,5 @@
 import * as pc from 'playcanvas';
-import { clampFrameDelta, countRemainingThreats, calculateRunGold, nextStageNumber, applyBossDamage, isThreatStalled } from './gameRules';
+import { clampFrameDelta, countRemainingThreats, calculateRunGold, nextStageNumber, applyBossDamage, isThreatStalled, normalizeBossProgress, bossForStage, normalizeAchievements, type BossId } from './gameRules';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const stats = document.querySelector<HTMLDivElement>('#stats')!;
@@ -50,6 +50,11 @@ const runAgainButton=document.querySelector<HTMLButtonElement>('#runAgainButton'
 const runShopButton=document.querySelector<HTMLButtonElement>('#runShopButton')!;
 const stagePanel=document.querySelector<HTMLDivElement>('#stagePanel')!;
 const nextStageButton=document.querySelector<HTMLButtonElement>('#nextStageButton')!;
+const bossFirstChoice=document.querySelector<HTMLSelectElement>('#bossFirstChoice')!;
+const achievementButton=document.querySelector<HTMLButtonElement>('#achievementButton')!;
+const achievementPanel=document.querySelector<HTMLDivElement>('#achievementPanel')!;
+const achievementList=document.querySelector<HTMLDivElement>('#achievementList')!;
+const closeAchievements=document.querySelector<HTMLButtonElement>('#closeAchievements')!;
 
 
 const app = new pc.Application(canvas, {
@@ -1108,6 +1113,15 @@ syncMusicButton();
 
 let lives = 3, coins = 0, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
 let walletGold=Number(localStorage.getItem('deadzoneGold')||'0'),diamonds=Number(localStorage.getItem('deadzoneDiamonds')||'0');
+function readSavedJson(key:string,fallback:unknown):unknown{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):fallback;}catch{return fallback;}}
+let bossProgress=normalizeBossProgress(readSavedJson('deadzoneBossProgress',{}));
+let achievementProgress=normalizeAchievements(readSavedJson('deadzoneAchievements',{}));
+let lifetimeKills=Math.max(0,Number(localStorage.getItem('deadzoneLifetimeKills')||'0')||0);
+let lifetimeDiamonds=Math.max(0,Number(localStorage.getItem('deadzoneLifetimeDiamonds')||'0')||0);
+let developerBossOverride:BossId|null=null;
+let developerTestMode=false;
+let firstBossChoice:BossId=(localStorage.getItem('deadzoneFirstBoss')==='titan'?'titan':'cerberus');
+
 type Cosmetic={id:string;name:string;price:number;color:string;accent:string};
 const pistolSkins:Cosmetic[]=[
 {id:'service',name:'SERVICE BLACK',price:0,color:'#343b42',accent:'#d2d9df'},
@@ -1176,6 +1190,60 @@ function renderAmmoRack(eject = false) {
   }
 }
 function persistWallet(){localStorage.setItem('deadzoneGold',String(walletGold));localStorage.setItem('deadzoneDiamonds',String(diamonds));}
+function persistBossProgress(){localStorage.setItem('deadzoneBossProgress',JSON.stringify(bossProgress));}
+const achievementCatalog:{id:string;title:string;description:string}[]=[
+ {id:'first_blood',title:'PRIMEIRO SANGUE',description:'Elimine seu primeiro inimigo.'},
+ {id:'headshot',title:'PRECISÃO CIRÚRGICA',description:'Consiga seu primeiro headshot.'},
+ {id:'medic_rescue',title:'NINGUÉM FICA PARA TRÁS',description:'Resgate o médico com sucesso.'},
+ {id:'hundred_kills',title:'LIMPEZA DE ZONA',description:'Elimine 100 inimigos ao longo das corridas.'},
+ {id:'ten_diamonds',title:'CAÇADOR DE RELÍQUIAS',description:'Encontre 10 diamantes secretos.'},
+ {id:'cerberus_slayer',title:'TRÊS VEZES MENOS PERIGOSO',description:'Derrote CERBERUS pela primeira vez.'},
+ {id:'titan_slayer',title:'QUEDA DO COLOSSO',description:'Derrote TITAN-01 pela primeira vez.'},
+ {id:'boss_collector',title:'DOSSIÊ COMPLETO',description:'Derrote todos os chefes disponíveis.'},
+ {id:'five_stages',title:'VETERANO DA ZONA',description:'Alcance o quinto estágio.'}
+];
+function persistAchievements(){localStorage.setItem('deadzoneAchievements',JSON.stringify(achievementProgress));}
+function awardAchievement(id:string){
+ if(developerTestMode||achievementProgress.unlocked.includes(id))return;
+ const item=achievementCatalog.find(a=>a.id===id);if(!item)return;
+ achievementProgress.unlocked.push(id);persistAchievements();
+ message.textContent='ACHIEVEMENT DESBLOQUEADO: '+item.title;
+ renderAchievements();
+}
+function renderAchievements(){
+ if(!achievementList)return;
+ achievementList.innerHTML=achievementCatalog.map(a=>{const unlocked=achievementProgress.unlocked.includes(a.id);return '<article class="achievement-entry '+(unlocked?'unlocked':'locked')+'"><strong>'+(unlocked?'★':'◇')+' '+a.title+'</strong><span>'+a.description+'</span><small>'+(unlocked?'DESBLOQUEADO':'BLOQUEADO')+'</small></article>';}).join('');
+ achievementButton.textContent='ACHIEVEMENTS '+achievementProgress.unlocked.length+'/'+achievementCatalog.length;
+}
+function updateBossChoiceUI(){
+ const unlocked=bossProgress.defeated;
+ bossFirstChoice.innerHTML='';
+ if(!unlocked.length){const o=document.createElement('option');o.value='cerberus';o.textContent='DERROTE UM CHEFÃO PARA DESBLOQUEAR A ESCOLHA';bossFirstChoice.appendChild(o);bossFirstChoice.disabled=true;return;}
+ for(const id of unlocked){const o=document.createElement('option');o.value=id;o.textContent=id==='cerberus'?'CERBERUS':'TITAN-01';bossFirstChoice.appendChild(o);}
+ bossFirstChoice.disabled=false;
+ if(!unlocked.includes(firstBossChoice))firstBossChoice=unlocked[0];
+ bossFirstChoice.value=firstBossChoice;
+}
+function registerBossDefeat(id:BossId){
+ if(developerTestMode)return;
+ const firstClear=!bossProgress.defeated.includes(id);
+ if(firstClear){
+  bossProgress.defeated.push(id);
+  const relic=id==='cerberus'?'cerberus_hunt':'titan_reactor';
+  if(!bossProgress.abilities.includes(relic))bossProgress.abilities.push(relic);
+  persistBossProgress();
+  awardAchievement(id==='cerberus'?'cerberus_slayer':'titan_slayer');
+  message.textContent=id==='cerberus'?'RELÍQUIA OBTIDA: NÚCLEO DE CAÇA — +1 DANO CONTRA CHEFES':'RELÍQUIA OBTIDA: REATOR DE EMERGÊNCIA — +1 VIDA NO INÍCIO DA CORRIDA';
+ }
+ if(bossProgress.defeated.includes('cerberus')&&bossProgress.defeated.includes('titan'))awardAchievement('boss_collector');
+ updateBossChoiceUI();
+}
+function setFirstBossChoice(id:string){
+ if(id!=='cerberus'&&id!=='titan')return;
+ if(!bossProgress.defeated.includes(id))return;
+ firstBossChoice=id;localStorage.setItem('deadzoneFirstBoss',id);
+}
+
 function skin(list:Cosmetic[],id:string){return list.find(x=>x.id===id)||list[0];}
 function updateCosmeticHud(){
  const o=skin(outfitSkins,equippedOutfit),g=skin(pistolSkins,equippedPistol);
