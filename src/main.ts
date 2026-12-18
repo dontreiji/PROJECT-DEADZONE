@@ -88,6 +88,9 @@ const gloveMat=material(new pc.Color(0.12,0.15,0.18),0.18,0.38);
 const skinMat=material(new pc.Color(0.58,0.38,0.27),0.02,0.28);
 const weaponMetal=material(new pc.Color(0.22,0.27,0.31),0.88,0.82);
 const weaponEdge=material(new pc.Color(0.62,0.7,0.76),0.92,0.9);
+// Translucent sleeves and gloves keep the first-person silhouette out of the aiming area.
+function setRigTranslucency(mat:pc.StandardMaterial,opacity:number){mat.blendType=pc.BLEND_NORMAL;mat.opacity=opacity;mat.depthWrite=false;mat.update();}
+setRigTranslucency(sleeveMat,.42);setRigTranslucency(gloveMat,.58);setRigTranslucency(skinMat,.68);
 const weaponGrip=material(new pc.Color(0.055,0.07,0.085),0.12,0.3);
 function rigBox(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:pc.StandardMaterial){
  const e=new pc.Entity(name);e.addComponent('render',{type:'box',material:mat});e.setLocalPosition(pos);e.setLocalScale(scale);parent.addChild(e);return e;
@@ -98,12 +101,12 @@ function rigCapsule(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:p
 function rigSphere(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:pc.StandardMaterial){
  const e=new pc.Entity(name);e.addComponent('render',{type:'sphere',material:mat});e.setLocalPosition(pos);e.setLocalScale(scale);parent.addChild(e);return e;
 }
-const leftArm=new pc.Entity('Left forearm and hand');leftArm.setLocalPosition(-0.31,-0.31,-0.57);leftArm.setLocalEulerAngles(-8,8,12);firstPersonRig.addChild(leftArm);
+const leftArm=new pc.Entity('Left forearm and hand');leftArm.setLocalPosition(-0.37,-0.39,-0.57);leftArm.setLocalEulerAngles(-8,8,12);leftArm.setLocalScale(.7,.7,.7);firstPersonRig.addChild(leftArm);
 rigCapsule(leftArm,'Left rounded uniform sleeve',new pc.Vec3(0,-0.035,0.15),new pc.Vec3(.2,.48,.2),sleeveMat);
 rigBox(leftArm,'Left cuff',new pc.Vec3(0,-.02,-.075),new pc.Vec3(.195,.205,.075),weaponEdge);
 rigCapsule(leftArm,'Left padded glove palm',new pc.Vec3(0,.015,-.13),new pc.Vec3(.17,.15,.17),gloveMat);
 for(let f=0;f<4;f++)rigCapsule(leftArm,'Left rounded gloved finger '+f,new pc.Vec3(-.06+f*.04,-.015,-.22),new pc.Vec3(.034,.13,.034),gloveMat);
-const rightArm=new pc.Entity('Right forearm and firing hand');rightArm.setLocalPosition(.36,-.32,-.59);rightArm.setLocalEulerAngles(-4,-5,-8);firstPersonRig.addChild(rightArm);
+const rightArm=new pc.Entity('Right forearm and firing hand');rightArm.setLocalPosition(.41,-.39,-.59);rightArm.setLocalEulerAngles(-4,-5,-8);rightArm.setLocalScale(.76,.76,.76);firstPersonRig.addChild(rightArm);
 rigCapsule(rightArm,'Right rounded uniform sleeve',new pc.Vec3(0,-.035,.16),new pc.Vec3(.21,.5,.21),sleeveMat);
 rigBox(rightArm,'Right cuff',new pc.Vec3(0,-.015,-.075),new pc.Vec3(.205,.21,.075),weaponEdge);
 rigCapsule(rightArm,'Right padded firing glove',new pc.Vec3(0,.015,-.16),new pc.Vec3(.17,.16,.2),gloveMat);
@@ -376,7 +379,7 @@ for(const side of [-1,1]){
 type Target = {
   entity: pc.Entity; alive: boolean; elite: boolean; civilian: boolean; archetype: 'soldier'|'brute'|'scout'|'swarm'; hp:number; lastHitTime:number; routeAffinity:'both'|'short'|'long';
   head: pc.Entity; torso: pc.Entity; headJoint: pc.Entity;
-  joints: pc.Entity[]; deathTime: number; headshot: boolean; group: number; spawnTime: number;
+  joints: pc.Entity[]; deathTime: number; headshot: boolean; group: number; spawnTime: number; animationClock:number; locomotionBlend:number;
   spawnFrom: pc.Vec3; spawnTo: pc.Vec3; spawnWait: number; spawnElapsed: number; spawning: boolean;
   weapon: pc.Entity; rightShoulder: pc.Entity; rightElbow: pc.Entity;
   deathVelocity: pc.Vec3; deathAngularVelocity: pc.Vec3; jointPose: number[]; jointVelocity: number[]; civilianRunElapsed:number; civilianExited:boolean;
@@ -438,10 +441,12 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
     const elbow = new pc.Entity('Elbow joint'); elbow.setLocalPosition(0, -0.43, 0); shoulder.addChild(elbow); joints.push(elbow);
     if (side === 1) rightElbow = elbow;
     makeLimb(elbow, 'Forearm', -0.2, 0.43, civilian ? civilianCloth : limbMat, 0.105);
+    const hand=new pc.Entity('Articulated glove');hand.addComponent('render',{type:'sphere',material:civilian?headMat:coverMat});hand.setLocalScale(.13,.12,.14);hand.setLocalPosition(0,-.43,.025);elbow.addChild(hand);
     const hip = new pc.Entity('Hip joint'); hip.setLocalPosition(side * 0.15, 0.78, 0); root.addChild(hip); joints.push(hip);
     makeLimb(hip, 'Thigh', -0.25, 0.56, civilian ? civilianPants : limbMat, 0.16);
     const knee = new pc.Entity('Knee joint'); knee.setLocalPosition(0, -0.5, 0); hip.addChild(knee); joints.push(knee);
     makeLimb(knee, 'Shin', -0.23, 0.52, civilian ? civilianPants : limbMat, 0.12);
+    const boot=new pc.Entity('Armored combat boot');boot.addComponent('render',{type:'box',material:civilian?civilianPants:propMetal});boot.setLocalScale(.2,.14,.3);boot.setLocalPosition(0,-.46,.075);knee.addChild(boot);
   }
   let weapon: pc.Entity;
   if (!civilian) {
@@ -478,7 +483,7 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
   const group = z > -9 ? 0 : 1;
   root.enabled = group === 0;
   targets.push({ entity: root, alive: true, elite, civilian, archetype, hp:archetype==='swarm'?3:archetype==='brute'?2:1, lastHitTime:0, routeAffinity, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false, weapon, rightShoulder, rightElbow,
-    deathVelocity: new pc.Vec3(), deathAngularVelocity: new pc.Vec3(), jointPose: [], jointVelocity: [], civilianRunElapsed:0, civilianExited:false });
+    deathVelocity: new pc.Vec3(), deathAngularVelocity: new pc.Vec3(), jointPose: [], jointVelocity: [], civilianRunElapsed:0, civilianExited:false, animationClock:Math.random()*Math.PI*2, locomotionBlend:0 });
 }
 makeTarget(-2.1, 0, -3.8);
 makeTarget(1.8, 0, -5.2);
@@ -1125,6 +1130,7 @@ let runBuffs=new Set<string>(),runFinished=false,buffSelectionOpen=false;
 let reloadSpeedMultiplier=1,scoreMultiplier=1,bossDamage=1,bonusRunGold=0;
 let reloading = false;
 let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6, railFromX=0,railToX=0;
+let deploymentActive=false,deploymentTime=0;const deploymentDuration=5;const deploymentOverlay=document.querySelector<HTMLDivElement>('#deploymentOverlay')!;const deploymentProgress=document.querySelector<HTMLDivElement>('#deploymentProgress')!;
 let waitingForRoute = false, railCurveX = 0, railCurveY = 0, railPitch = 0;
 let coverLane: -1 | 1 = 1, medicRewardProcessed = false, reloadCalloutAt = 0;
 let selectedRoute: 'short' | 'long' = 'short';
@@ -1586,7 +1592,7 @@ runMenuButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneA
  runAgainButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
 runShopButton.addEventListener('click',()=>{runEndPanel.style.display='none';openShop();});
 nextStageButton.addEventListener('click',beginNextStage);
-startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;sniperAmmo=0;shotgunAmmo=0;setRunWeapon('pistol');void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;sniperAmmo=0;shotgunAmmo=0;setRunWeapon('pistol');void startProceduralMusic();active=false;inCover=false;coverHeld=false;deploymentActive=true;deploymentTime=0;deploymentOverlay.style.display='grid';deploymentProgress.style.width='0%';camera.setPosition(-1.45,2.25,10.1);camera.setEulerAngles(pitch-3.2,yaw+8,0);camera.camera!.fov=78;const now=performance.now()/1000;targets.filter(t=>t.group===0&&!t.civilian).forEach(t=>t.spawnTime=now);intro.style.display='none';canvas.focus();canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
@@ -1613,6 +1619,14 @@ app.on('update', (dt: number) => {
   dt = clampFrameDelta(dt);
   updateProceduralMusic(dt);
   animateFirstPersonRig(dt);
+  if(deploymentActive){
+    deploymentTime=Math.min(deploymentDuration,deploymentTime+dt);
+    const p=deploymentTime/deploymentDuration,ease=p*p*(3-2*p);
+    camera.setPosition(-1.45*(1-ease),1.65+.6*(1-ease),5.8+4.3*(1-ease));
+    camera.setEulerAngles(pitch-3.2*(1-ease),yaw+8*(1-ease),Math.sin(p*Math.PI)*2.2);
+    camera.camera!.fov=78-10*ease;deploymentProgress.style.width=(p*100).toFixed(1)+'%';
+    if(deploymentTime>=deploymentDuration){deploymentActive=false;deploymentOverlay.style.display='none';camera.setPosition(0,1.65,5.8);camera.setEulerAngles(pitch,yaw,0);camera.camera!.fov=68;active=true;message.textContent='POSIÇÃO DE COMBATE ALCANÇADA — ELIMINE AS AMEAÇAS';}
+  }
   for(const j of hiddenJewels){if(j.collected)continue;j.phase+=dt;const visible=Math.sin(j.phase*2.2)>-.25;j.entity.enabled=visible;j.glow.enabled=visible;j.entity.setEulerAngles(0,j.phase*85,0);}
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
@@ -1735,7 +1749,9 @@ app.on('update', (dt: number) => {
     if (railProgress >= 1) {
       railMoving = false;
       railCurveX=0; railCurveY=0; railPitch=0;
-      camera.setPosition(railToX+(inCover?coverLane*0.65:0),inCover?1.08:1.65,railToZ); camera.setEulerAngles(pitch,yaw,0); camera.camera!.fov=68;
+      inCover=false;coverHeld=false;coverHoldSource=null;yaw=0;pitch=.8;
+      camera.setPosition(railToX,1.65,railToZ);camera.setEulerAngles(pitch,yaw,0);camera.camera!.fov=68;
+      pistolSkinArt.style.setProperty('--aim-x','0px');pistolSkinArt.style.setProperty('--aim-y','0px');updateCosmeticHud();
       currentGroup = 1;
       if (longRouteRewardPending) { score += 500; longRouteRewardPending = false; message.textContent = 'ROTA LONGA CONCLUÍDA — BÔNUS DE EXPLORAÇÃO +500'; }
       const reinforcements = targets.filter(t => t.group === 1 && (t.routeAffinity==='both'||t.routeAffinity===selectedRoute));
@@ -1832,6 +1848,32 @@ app.on('update', (dt: number) => {
       if (ai) {
         ai.timer += dt;
         const pos = target.entity.getPosition();
+        // Layered procedural skeletal locomotion: alternating gait, knee lift, counter-swing and head stabilization.
+        target.animationClock+=dt;
+        const moving=ai.phase==='advance'||ai.phase==='retreat'||ai.phase==='reposition';
+        target.locomotionBlend+=( (moving?1:0)-target.locomotionBlend)*Math.min(1,dt*7.5);
+        const gait=Math.sin(target.animationClock*(target.elite?7.2:8.4)+target.entity.getPosition().x*.35);
+        const stride=gait*27*target.locomotionBlend;
+        const gaitAbs=Math.max(0,-stride);
+        if(target.archetype!=='swarm'){
+          target.torso.setLocalEulerAngles(4*target.locomotionBlend+Math.sin(target.animationClock*2.2)*1.1,0,Math.sin(target.animationClock*3.1)*1.4);
+          target.headJoint.setLocalEulerAngles(-3*target.locomotionBlend+Math.sin(target.animationClock*2.8)*1.8,Math.sin(target.animationClock*1.7)*2,0);
+          target.joints[0].setLocalEulerAngles(-8-stride*.28,0,-7);
+          target.joints[1].setLocalEulerAngles(-12+gaitAbs*.18,0,0);
+          target.joints[2].setLocalEulerAngles(stride,0,0);
+          target.joints[3].setLocalEulerAngles(gaitAbs*.72,0,0);
+          if(!['aim','lock','suppression','fire','throw'].includes(ai.phase)){
+            target.joints[4].setLocalEulerAngles(-8+stride*.24,0,7);
+            target.joints[5].setLocalEulerAngles(-10+gaitAbs*.16,0,0);
+          }
+          target.joints[6].setLocalEulerAngles(-stride,0,0);
+          target.joints[7].setLocalEulerAngles(Math.max(0,stride)*.72,0,0);
+          if(ai.phase==='aim'||ai.phase==='lock'||ai.phase==='suppression'||ai.phase==='fire'){
+            const aimBlend=Math.min(1,ai.timer*3.2);
+            target.torso.setLocalEulerAngles(7+aimBlend*3,0,0);
+            target.headJoint.setLocalEulerAngles(-5,0,0);
+          }
+        }
         if (target.archetype === 'swarm') {
           // Parasites crawl deliberately toward the player, then telegraph a close-range bite.
           const distance = camera.getPosition().z - pos.z;
