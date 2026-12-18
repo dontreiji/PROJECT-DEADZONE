@@ -189,3 +189,12 @@ test('game loop maintains responsive frame pacing during a live segment', async 
   expect(pacing.longFrames).toBeLessThan(5);
   expect(pageErrors).toEqual([]);
 });
+
+
+test('cloud account controls fail closed when Supabase is not configured', async ({ page }) => {
+  await page.goto('/PROJECT-DEADZONE/');
+  await expect(page.locator('#accountStatus')).toContainText('MODO LOCAL');
+  await expect(page.locator('#accountSignIn')).toBeDisabled();
+  await expect(page.locator('#accountSignUp')).toBeDisabled();
+  await expect(page.locator('#leaderboardButton')).toBeDisabled();
+});
