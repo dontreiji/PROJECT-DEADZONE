@@ -24,6 +24,15 @@ const bossWarningOverlay = document.querySelector<HTMLDivElement>('#bossWarningO
 const bossHud = document.querySelector<HTMLDivElement>('#bossHud')!;
 const bossHealthFill = document.querySelector<HTMLDivElement>('#bossHealthFill')!;
 const bossHealthText = document.querySelector<HTMLSpanElement>('#bossHealthText')!;
+const playerPortrait = document.querySelector<HTMLDivElement>('#playerPortrait')!;
+const pistolSkinArt = document.querySelector<HTMLDivElement>('#pistolSkinArt')!;
+const currencyHud = document.querySelector<HTMLDivElement>('#currencyHud')!;
+const shopPanel = document.querySelector<HTMLDivElement>('#shopPanel')!;
+const shopContent = document.querySelector<HTMLDivElement>('#shopContent')!;
+const closeShop = document.querySelector<HTMLButtonElement>('#closeShop')!;
+const shopButton = document.querySelector<HTMLButtonElement>('#shopButton')!;
+const buffPanel = document.querySelector<HTMLDivElement>('#buffPanel')!;
+const buffChoices = document.querySelector<HTMLDivElement>('#buffChoices')!;
 
 const app = new pc.Application(canvas, {
   mouse: new pc.Mouse(canvas),
@@ -64,6 +73,14 @@ const propAccent = material(new pc.Color(0.82, 0.55, 0.16), 0.25, 0.5);
 
 type DestructibleProp = { entity: pc.Entity; health: number; position: pc.Vec3; };
 const destructibleProps: DestructibleProp[] = [];
+type HiddenJewel={entity:pc.Entity;glow:pc.Entity;position:pc.Vec3;collected:boolean;phase:number};
+const hiddenJewels:HiddenJewel[]=[];
+const jewelMat=material(new pc.Color(.12,.9,1),.8,1),jewelGlowMat=material(new pc.Color(.05,.45,.8),.25,1);
+for(const [x,z] of [[-3.7,-2.2],[3.65,-7.9],[-3.7,-13.4],[3.7,-18.5]] as [number,number][]){
+ const jewel=new pc.Entity('Hidden diamond');jewel.addComponent('render',{type:'octahedron',material:jewelMat});jewel.setPosition(x,1.55,z);jewel.setLocalScale(.22,.3,.22);app.root.addChild(jewel);
+ const glow=new pc.Entity('Diamond glint');glow.addComponent('render',{type:'sphere',material:jewelGlowMat});glow.setPosition(x,1.55,z);glow.setLocalScale(.48,.48,.48);app.root.addChild(glow);
+ hiddenJewels.push({entity:jewel,glow,position:new pc.Vec3(x,1.55,z),collected:false,phase:Math.random()*Math.PI*2});
+}
 function makeDestructibleProp(x: number, z: number, locker = false) {
   const root = new pc.Entity(locker ? 'Destructible supply locker' : 'Destructible supply crate');
   root.setPosition(x, 0, z);
@@ -687,6 +704,7 @@ musicToggle.addEventListener('click', async () => {
   musicEnabled = !musicEnabled;
   localStorage.setItem('deadzoneMusicEnabled', String(musicEnabled));
   syncMusicButton();
+shopButton.addEventListener('click',openShop);closeShop.addEventListener('click',closeShopPanel);updateCosmeticHud();
   if (musicEnabled) await startProceduralMusic(); else setMusicLevel();
 });
 musicVolume.addEventListener('input', () => {
@@ -697,6 +715,26 @@ musicVolume.addEventListener('input', () => {
 syncMusicButton();
 
 let lives = 3, coins = 0, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
+let gold=Number(localStorage.getItem('deadzoneGold')||'0'),diamonds=Number(localStorage.getItem('deadzoneDiamonds')||'0');
+type Cosmetic={id:string;name:string;price:number;color:string;accent:string};
+const pistolSkins:Cosmetic[]=[
+{id:'service',name:'SERVICE BLACK',price:0,color:'#252c32',accent:'#aab5bd'},
+{id:'tactical',name:'TACTICAL SAND',price:180,color:'#b59a69',accent:'#e5d4a7'},
+{id:'crimson',name:'CRIMSON EDGE',price:320,color:'#8d1720',accent:'#ff6868'},
+{id:'arctic',name:'ARCTIC OPS',price:420,color:'#b9d6df',accent:'#fff'},
+{id:'neon',name:'NEON CIRCUIT',price:650,color:'#20283b',accent:'#4af4e8'}];
+const outfitSkins:Cosmetic[]=[
+{id:'police',name:'POLICIAL PADRÃO',price:0,color:'#244d83',accent:'#91c8ff'},
+{id:'urban',name:'URBAN GHOST',price:8,color:'#424c58',accent:'#b9c5d0'},
+{id:'hazmat',name:'HAZMAT RESPONSE',price:14,color:'#c49a24',accent:'#f2e5a5'},
+{id:'stealth',name:'NIGHT OPERATIVE',price:22,color:'#171d25',accent:'#596b7a'},
+{id:'redline',name:'REDLINE UNIT',price:30,color:'#6e2028',accent:'#f1a0a0'}];
+let ownedPistols=new Set<string>(JSON.parse(localStorage.getItem('deadzoneOwnedPistols')||'["service"]'));
+let ownedOutfits=new Set<string>(JSON.parse(localStorage.getItem('deadzoneOwnedOutfits')||'["police"]'));
+let equippedPistol=localStorage.getItem('deadzoneEquippedPistol')||'service';
+let equippedOutfit=localStorage.getItem('deadzoneEquippedOutfit')||'police';
+let runBuffs=new Set<string>(),runFinished=false,buffSelectionOpen=false;
+let reloadSpeedMultiplier=1,scoreMultiplier=1,bossDamage=1,bonusRunGold=0;
 let reloading = false;
 let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6;
 let waitingForRoute = false, railCurveX = 0, railCurveY = 0, railPitch = 0;
@@ -743,9 +781,44 @@ function renderAmmoRack(eject = false) {
     ammoRack.appendChild(spent);
   }
 }
+function persistWallet(){localStorage.setItem('deadzoneGold',String(gold));localStorage.setItem('deadzoneDiamonds',String(diamonds));}
+function skin(list:Cosmetic[],id:string){return list.find(x=>x.id===id)||list[0];}
+function updateCosmeticHud(){
+ const o=skin(outfitSkins,equippedOutfit),g=skin(pistolSkins,equippedPistol);
+ playerPortrait.style.setProperty('--uniform',o.color);playerPortrait.style.setProperty('--uniform-accent',o.accent);
+ pistolSkinArt.style.setProperty('--gun-color',g.color);pistolSkinArt.style.setProperty('--gun-accent',g.accent);
+ playerPortrait.classList.toggle('in-cover',inCover);currencyHud.textContent=`GOLD ${gold}  ◆  DIAMANTES ${diamonds}`;
+ playerPortrait.setAttribute('aria-label',`Protagonista ${o.name}, ${inCover?'em cover':'em pé'}`);
+}
+function renderShop(){
+ const render=(title:string,items:Cosmetic[],owned:Set<string>,equipped:string,currency:'gold'|'diamonds')=>`<section class="shop-section"><h3>${title}</h3><div class="shop-grid">${items.map(x=>{const has=owned.has(x.id),eq=equipped===x.id;return `<article class="shop-item"><div class="swatch" style="--swatch:${x.color};--accent:${x.accent}"></div><b>${x.name}</b><small>${x.price===0?'PADRÃO':x.price+' '+(currency==='gold'?'GOLD':'DIAMANTES')}</small><button data-id="${x.id}" data-currency="${currency}" ${eq?'disabled':''}>${eq?'EQUIPADO':has?'EQUIPAR':'COMPRAR'}</button></article>`;}).join('')}</div></section>`;
+ shopContent.innerHTML=render('SKINS DE PISTOLA',pistolSkins,ownedPistols,equippedPistol,'gold')+render('UNIFORMES',outfitSkins,ownedOutfits,equippedOutfit,'diamonds');
+ shopContent.querySelectorAll<HTMLButtonElement>('button[data-id]').forEach(b=>b.addEventListener('click',()=>{
+  const id=b.dataset.id!,c=b.dataset.currency!;
+  if(c==='gold'){const x=skin(pistolSkins,id);if(!ownedPistols.has(id)){if(gold<x.price)return;gold-=x.price;ownedPistols.add(id);}equippedPistol=id;localStorage.setItem('deadzoneOwnedPistols',JSON.stringify([...ownedPistols]));localStorage.setItem('deadzoneEquippedPistol',id);}
+  else{const x=skin(outfitSkins,id);if(!ownedOutfits.has(id)){if(diamonds<x.price)return;diamonds-=x.price;ownedOutfits.add(id);}equippedOutfit=id;localStorage.setItem('deadzoneOwnedOutfits',JSON.stringify([...ownedOutfits]));localStorage.setItem('deadzoneEquippedOutfit',id);}
+  persistWallet();updateCosmeticHud();renderShop();updateHud();
+ }));
+}
+function openShop(){renderShop();shopPanel.style.display='grid';if(active)document.exitPointerLock?.();}
+function closeShopPanel(){shopPanel.style.display='none';if(active)canvas.requestPointerLock?.();}
+function awardRunGold(){if(runFinished)return;runFinished=true;const earned=Math.max(25,Math.floor(score/35)+bonusRunGold);gold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;}
+function showBuffSelection(segment:number,after:()=>void){
+ if(buffSelectionOpen)return;buffSelectionOpen=true;active=false;
+ const opts=[
+ {id:'quick',name:'QUICKDRAW',desc:'Recarga 30% mais rápida.',apply:()=>reloadSpeedMultiplier*=.7},
+ {id:'deadeye',name:'DEADEYE',desc:'Pontuação de combate +20%.',apply:()=>scoreMultiplier*=1.2},
+ {id:'overdrive',name:'OVERDRIVE',desc:'Dano ao TITAN-01 +1 por disparo.',apply:()=>bossDamage++},
+ {id:'scavenger',name:'SCAVENGER',desc:'+100 Gold ao fim da corrida.',apply:()=>bonusRunGold+=100},
+ {id:'medic',name:'FIELD MEDIC',desc:'Recupere 1 vida (máximo 5).',apply:()=>lives=Math.min(5,lives+1)}];
+ buffPanel.style.display='grid';buffChoices.innerHTML=opts.map(x=>`<button data-buff="${x.id}"><b>${x.name}</b><span>${x.desc}</span></button>`).join('');
+ buffChoices.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.addEventListener('click',()=>{opts.find(x=>x.id===b.dataset.buff)!.apply();runBuffs.add(b.dataset.buff!);buffPanel.style.display='none';buffSelectionOpen=false;active=true;updateHud();after();}));
+ message.textContent=`SEGMENTO ${segment+1} CONCLUÍDO — ESCOLHA UM BUFF`;
+}
 function updateHud() {
   renderAmmoRack();
-  stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7<br>PONTUAÇÃO: ${score}<br>MOEDAS: ${coins}<br>MUNIÇÃO: ${ammo} / ∞`;
+  stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7<br>PONTUAÇÃO: ${score}<br>SUPRIMENTOS: ${coins}<br>MUNIÇÃO: ${ammo} / ∞`;
+  updateCosmeticHud();
   bossHud.style.display = bossActive ? 'block' : 'none';
   bossHealthFill.style.width = `${Math.max(0, bossHP / 14) * 100}%`;
   bossHealthText.textContent = `${bossHP} / 14`;
@@ -759,7 +832,7 @@ function setCoverState(covered: boolean) {
   if (covered) coverLane = yaw < 0 ? -1 : 1;
   camera.setPosition(inCover ? coverLane * 1.42 : 0, inCover ? 1.08 : 1.65, camera.getPosition().z);
   if (inCover && reloadMode === 'auto' && ammo < 12) reload();
-  message.textContent = inCover ? 'EM COBERTURA' : 'ELIMINE AS AMEAÇAS';
+  message.textContent = inCover ? 'EM COBERTURA' : 'ELIMINE AS AMEAÇAS'; updateCosmeticHud();
   updateHud();
 }
 function toggleCover() {
@@ -787,7 +860,7 @@ function speakReloadCallout() {
 function reload() {
   if (!active || reloading || ammo === 12) return;
   reloading = true; message.textContent = 'RECARREGANDO...';
-  window.setTimeout(() => { ammo = 12; reloading = false; message.textContent = 'ELIMINE AS AMEAÇAS'; updateHud(); }, 900);
+  window.setTimeout(() => { ammo = 12; reloading = false; message.textContent = 'ELIMINE AS AMEAÇAS'; updateHud(); }, 900*reloadSpeedMultiplier);
 }
 function chooseRoute(route: 'short' | 'long') {
   if (!active || !waitingForRoute || railMoving) return;
@@ -859,6 +932,8 @@ function shoot() {
       }
     }
   }
+  let hitJewel:HiddenJewel|null=null,jewelDistance=Infinity;
+  for(const jewel of hiddenJewels){if(jewel.collected)continue;const v=jewel.position.clone().sub(playerShotStart),d=v.length();if(v.normalize().dot(direction)>.984&&d<jewelDistance){hitJewel=jewel;jewelDistance=d;}}
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
     const candidate = target.torso.getPosition().clone().sub(playerShotStart);
@@ -894,6 +969,7 @@ function shoot() {
       }
     }
   }
+  if(hitJewel&&jewelDistance<bestDistance&&jewelDistance<bestPropDistance){hitJewel.collected=true;hitJewel.entity.destroy();hitJewel.glow.destroy();diamonds++;persistWallet();message.textContent='DIAMANTE COLETADO! +1 DIAMANTE — USE NA LOJA DE UNIFORMES';updateHud();return;}
   if (bestProp && bestPropDistance < bestDistance) { damageDestructibleProp(bestProp); return; }
   let medic: Target | null=null, medicDist=Infinity;
   for (const t of targets) { if(!t.civilian||!t.alive||!t.entity.enabled) continue; const v=t.torso.getPosition().clone().sub(playerShotStart); const d=v.length(); if(v.normalize().dot(direction)>0.968&&d<medicDist){medic=t;medicDist=d;} }
@@ -906,15 +982,15 @@ function shoot() {
     const bodyVec = bodyPos.clone().sub(camera.getPosition());
     const bodyAlign = bodyVec.normalize().dot(direction);
     if (weakAlign > 0.986 && bossPhase === 'vulnerable') {
-      bossHP--;
+      bossHP = Math.max(0,bossHP-bossDamage);
       bossHealthFill.style.width = `${Math.max(0,bossHP/14)*100}%`; bossHealthText.textContent = `${bossHP} / 14`;
-      const hitScore = 350;
+      const hitScore = 350 * scoreMultiplier;
       score += hitScore;
       bossCoreGlow.setLocalScale(0.58, 0.58, 0.3);
       message.textContent = `NÚCLEO EXPOSTO ATINGIDO! TITAN-01: ${bossHP}/14 · +${hitScore}`;
       updateHud();
       if (bossHP <= 0) {
-        bossActive = false; boss.enabled = false; active = false; bossHud.style.display = 'none';
+        bossActive = false; boss.enabled = false; active = false; bossHud.style.display = 'none'; awardRunGold();
         score += 2500;
         message.textContent = 'TITAN-01 DESTRUÍDO — OPERAÇÃO CONCLUÍDA · BÔNUS +2500 · PONTUAÇÃO: ' + score;
         document.exitPointerLock?.();
@@ -944,7 +1020,7 @@ function shoot() {
     const precisionBonus = Math.round(150 * Math.max(0, 1 - bestError / 0.035));
     const killValue = best.headshot ? base * 2.5 : base;
     const reward = killValue + reflexBonus + precisionBonus;
-    score += reward; eliminated++;
+    score += Math.round(reward*scoreMultiplier); eliminated++;
     best.entity.enabled = true;
     if (best.headshot) {
       best.headJoint.setLocalEulerAngles(-65, 0, 18);
@@ -1050,7 +1126,7 @@ acceptBossBriefing.addEventListener('click', () => {
   canvas.requestPointerLock?.();
 });
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
-startButton.addEventListener('click', () => { void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 
@@ -1059,6 +1135,7 @@ app.on('update', (dt: number) => {
   // Avoid large physics/animation jumps after a tab is suspended or a frame stalls.
   dt = Math.min(dt, 0.05);
   updateProceduralMusic(dt);
+  for(const j of hiddenJewels){if(j.collected)continue;j.phase+=dt;const visible=Math.sin(j.phase*2.2)>-.25;j.entity.enabled=visible;j.glow.enabled=visible;j.entity.setEulerAngles(0,j.phase*85,0);}
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
     bossPhaseTime += dt;
@@ -1152,14 +1229,12 @@ app.on('update', (dt: number) => {
       updateHud();
     }
   }
-  if (active && !railMoving && !waitingForRoute && currentGroup === 0 && targets.filter(t => t.group === 0 && !t.civilian).every(t => !t.alive)) {
-    waitingForRoute = true;
-    routePlaques.forEach(p => { p.entity.enabled = true; });
-    message.textContent = 'ATIRE NA PLACA VERDE: ROTA CURTA | DOURADA: ROTA LONGA';
+  if (active && !railMoving && !waitingForRoute && currentGroup === 0 && !runBuffs.has('segment0-picked') && targets.filter(t => t.group === 0 && !t.civilian).every(t => !t.alive)) {
+    showBuffSelection(0,()=>{runBuffs.add('segment0-picked');waitingForRoute=true;routePlaques.forEach(p=>p.entity.enabled=true);message.textContent='ATIRE NA PLACA VERDE: ROTA CURTA | DOURADA: ROTA LONGA';});
   }
-  if (active && !railMoving && currentGroup === 1 && !bossActive && !bossBriefingShown &&
+  if (active && !railMoving && currentGroup === 1 && !bossActive && !bossBriefingShown && !runBuffs.has('segment1-picked') &&
       targets.filter(t => t.group === 1 && !t.civilian).every(t => !t.alive)) {
-    completeMedicRescue(); showBossBriefing();
+    showBuffSelection(1,()=>{runBuffs.add('segment1-picked');completeMedicRescue();showBossBriefing();});
   }
   for (const target of targets) {
     if (target.spawning && target.alive && currentGroup === 1 && !railMoving) {
