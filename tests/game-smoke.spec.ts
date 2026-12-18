@@ -44,3 +44,32 @@ test('informa corretamente que WebXR ainda não está disponível', async ({ pag
   await expect(page.locator('#vrNotice')).toContainText('ainda estão em desenvolvimento');
   await expect(page.locator('#intro')).toBeVisible();
 });
+
+test('fecha uma corrida e permite iniciar outra sem estado residual', async ({ page }) => {
+  await page.goto('/PROJECT-DEADZONE/');
+  await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
+  await page.evaluate(() => {
+    const testApi = (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void } }).__DEADZONE_TEST__;
+    if (!testApi) throw new Error('Test lifecycle bridge unavailable');
+    testApi.forceRunEnd();
+  });
+  await expect(page.locator('#runEndPanel')).toBeVisible();
+  await page.getByRole('button', { name: 'NOVA CORRIDA' }).click();
+  await expect(page.locator('#intro')).toBeVisible();
+  await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
+  await expect(page.locator('#intro')).toBeHidden();
+});
+
+test('persiste as preferências de cobertura e sensibilidade', async ({ page }) => {
+  await page.goto('/PROJECT-DEADZONE/');
+  await page.locator('#coverMode').selectOption('hold');
+  await page.locator('#sensitivity').evaluate((element: HTMLInputElement) => {
+    element.value = '0.2';
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('deadzoneCoverMode'))).toBe('hold');
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('deadzoneSensitivity'))).toBe('0.2');
+  await page.reload();
+  await expect(page.locator('#coverMode')).toHaveValue('hold');
+  await expect(page.locator('#sensitivity')).toHaveValue('0.2');
+});
