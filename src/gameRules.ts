@@ -60,3 +60,36 @@ export function isThreatStalled(
 ): boolean {
   return Number.isFinite(stationarySeconds) && stationarySeconds >= thresholdSeconds;
 }
+
+
+export interface BossForm { name: string; hp: number; maxHp: number; }
+export interface BossFormDamageResult {
+  forms: BossForm[];
+  activeIndex: number;
+  transitioned: boolean;
+  defeated: boolean;
+}
+
+/** Damage the current boss form; when it breaks, the next form gets its own full health bar. */
+export function damageBossForm(
+  forms: readonly BossForm[],
+  activeIndex: number,
+  damage: number
+): BossFormDamageResult {
+  const safeForms = forms.map(form => ({
+    name: form.name,
+    maxHp: Number.isFinite(form.maxHp) ? Math.max(1, form.maxHp) : 1,
+    hp: Number.isFinite(form.hp) ? Math.max(0, Math.min(form.maxHp, form.hp)) : Math.max(1, form.maxHp)
+  }));
+  if (!safeForms.length) return { forms: [], activeIndex: 0, transitioned: false, defeated: true };
+  const index = Math.max(0, Math.min(safeForms.length - 1, Math.floor(activeIndex)));
+  if (!Number.isFinite(damage) || damage <= 0) return { forms: safeForms, activeIndex: index, transitioned: false, defeated: false };
+  safeForms[index].hp = Math.max(0, safeForms[index].hp - damage);
+  if (safeForms[index].hp > 0) return { forms: safeForms, activeIndex: index, transitioned: false, defeated: false };
+  if (index < safeForms.length - 1) {
+    const nextIndex = index + 1;
+    safeForms[nextIndex].hp = safeForms[nextIndex].maxHp;
+    return { forms: safeForms, activeIndex: nextIndex, transitioned: true, defeated: false };
+  }
+  return { forms: safeForms, activeIndex: index, transitioned: false, defeated: true };
+}
