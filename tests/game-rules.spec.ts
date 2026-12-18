@@ -11,6 +11,9 @@ import {
   normalizeBossProgress,
   bossForStage,
   normalizeAchievements,
+  elementalDamageMultiplier,
+  ammoRewardForBoss,
+  calculateKillScore,
 } from '../src/gameRules';
 
 describe('encounter progression rules', () => {
@@ -120,7 +123,8 @@ describe('boss unlock and achievement persistence', () => {
     expect(bossForStage(1,'titan',['titan','cerberus'])).toBe('titan');
     expect(bossForStage(2,'titan',['titan','cerberus'])).toBe('cerberus');
     expect(bossForStage(2,'titan',['titan','cerberus'],2)).toBe('titan');
-    expect(bossForStage(3,'titan',['titan','cerberus'],2)).toBe('cerberus');
+    expect(bossForStage(3,'titan',['titan','cerberus','hydra'],2)).toBe('hydra');
+    expect(bossForStage(4,'titan',['titan','cerberus','hydra'],2)).toBe('cerberus');
     expect(bossForStage(1,'titan',['cerberus'])).toBe('cerberus');
   });
 
@@ -128,5 +132,32 @@ describe('boss unlock and achievement persistence', () => {
     expect(normalizeAchievements({ unlocked:['first_blood','first_blood','fake','titan_slayer'] })).toEqual({
       unlocked:['first_blood','titan_slayer']
     });
+  });
+});
+
+
+describe('elemental boss counter system', () => {
+  it('awards ammo that counters the next boss in the cycle', () => {
+    expect(ammoRewardForBoss('cerberus')).toBe('emp');
+    expect(ammoRewardForBoss('titan')).toBe('fire');
+    expect(ammoRewardForBoss('hydra')).toBe('ice');
+  });
+  it('applies a strong but bounded weakness multiplier only to matching ammo', () => {
+    expect(elementalDamageMultiplier('hydra','fire')).toBe(2.25);
+    expect(elementalDamageMultiplier('titan','emp')).toBe(2.25);
+    expect(elementalDamageMultiplier('cerberus','ice')).toBe(2.25);
+    expect(elementalDamageMultiplier('hydra','ice')).toBe(1);
+  });
+});
+
+describe('score balance', () => {
+  it('caps reflex and precision bonuses and keeps headshots valuable', () => {
+    expect(calculateKillScore(100,false,200,150)).toBe(450);
+    expect(calculateKillScore(100,true,200,150)).toBe(600);
+    expect(calculateKillScore(100,false,900,900)).toBe(450);
+  });
+  it('clamps invalid multipliers and base values', () => {
+    expect(calculateKillScore(-5,false,0,0)).toBe(0);
+    expect(calculateKillScore(100,false,0,0,99)).toBe(500);
   });
 });
