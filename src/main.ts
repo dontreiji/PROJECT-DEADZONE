@@ -1285,6 +1285,22 @@ function renderAmmoRack(eject = false) {
 const cloudProgressKeys=['deadzoneStage','deadzoneGold','deadzoneDiamonds','deadzoneLifetimeKills','deadzoneLifetimeDiamonds','deadzoneFirstBoss','deadzoneFirstBossStage','deadzoneOwnedPistols','deadzoneOwnedOutfits','deadzoneEquippedPistol','deadzoneEquippedOutfit','deadzoneReloadMode','deadzoneCoverMode','deadzoneSensitivity','deadzoneBossProgress','deadzoneAchievements'];
 let cloudSignedIn=false,cloudSyncReady=false,cloudSaveTimer:number|undefined;
 function localProgressSnapshot():Record<string,string>{const data:Record<string,string>={};for(const key of cloudProgressKeys){const value=localStorage.getItem(key);if(value!==null)data[key]=value;}return data;}
+function mergeProgressSnapshots(local:Record<string,string>,remote:Record<string,string>):Record<string,string>{
+ const merged={...remote,...local};
+ for(const key of ['deadzoneStage','deadzoneGold','deadzoneDiamonds','deadzoneLifetimeKills','deadzoneLifetimeDiamonds']){
+  const a=Number(local[key]||0),b=Number(remote[key]||0);if(Number.isFinite(a)||Number.isFinite(b))merged[key]=String(Math.max(Number.isFinite(a)?a:0,Number.isFinite(b)?b:0));
+ }
+ for(const key of ['deadzoneOwnedPistols','deadzoneOwnedOutfits']){
+  try{const a=JSON.parse(local[key]||'[]'),b=JSON.parse(remote[key]||'[]');if(Array.isArray(a)&&Array.isArray(b))merged[key]=JSON.stringify([...new Set([...b,...a].filter(x=>typeof x==='string'))]);}catch{}
+ }
+ for(const [key,field] of [['deadzoneBossProgress','defeated'],['deadzoneBossProgress','abilities'],['deadzoneBossProgress','ammoUnlocked']] as const){
+  try{const a=JSON.parse(local[key]||'{}'),b=JSON.parse(remote[key]||'{}');const values=[...(Array.isArray(b[field])?b[field]:[]),...(Array.isArray(a[field])?a[field]:[])];const combined={...b,...a,[field]:[...new Set(values)]};merged[key]=JSON.stringify(combined);}catch{}
+ }
+ try{const a=JSON.parse(local.deadzoneAchievements||'{}'),b=JSON.parse(remote.deadzoneAchievements||'{}');merged.deadzoneAchievements=JSON.stringify({unlocked:[...new Set([...(Array.isArray(b.unlocked)?b.unlocked:[]),...(Array.isArray(a.unlocked)?a.unlocked:[])])]});}catch{}
+ const savedBoss=(()=>{try{return JSON.parse(merged.deadzoneBossProgress||'{}').defeated as string[];}catch{return [];}})();
+ if(!savedBoss.includes(merged.deadzoneFirstBoss))merged.deadzoneFirstBoss=remote.deadzoneFirstBoss||local.deadzoneFirstBoss||'cerberus';
+ return merged;
+}
 function scheduleCloudSave(){
  if(!cloudConfigured||!cloudSignedIn||!cloudSyncReady)return;
  if(cloudSaveTimer!==undefined)window.clearTimeout(cloudSaveTimer);
@@ -1294,17 +1310,18 @@ async function handleCloudSession(session:{user:{email?:string;user_metadata?:Re
  cloudSignedIn=Boolean(session);
  accountSignIn.hidden=cloudSignedIn;accountSignUp.hidden=cloudSignedIn;accountSignOut.hidden=!cloudSignedIn;
  accountEmail.disabled=cloudSignedIn;accountPassword.disabled=cloudSignedIn;accountNickname.disabled=cloudSignedIn;
- leaderboardButton.disabled=!cloudSignedIn;
+ leaderboardButton.disabled=!cloudConfigured;
  if(!session){cloudSyncReady=false;accountStatus.textContent=cloudConfigured?'NÃO CONECTADO — entre ou crie uma conta.':'MODO LOCAL — configure Supabase para ativar contas e ranking.';return;}
  const nickname=String(session.user.user_metadata?.nickname??session.user.email?.split('@')[0]??'PLAYER');
  accountStatus.textContent='CONECTADO COMO '+nickname.toUpperCase()+' — sincronizando...';
  try{
-  const cloudSave=await loadCloudProgress();
+  const cloudSave=await loadCloudProgress(),localSave=localProgressSnapshot();
   if(cloudSave&&Object.keys(cloudSave).length){
-   let changed=false;for(const [key,value] of Object.entries(cloudSave)){if(localStorage.getItem(key)!==value){localStorage.setItem(key,value);changed=true;}}
-   cloudSyncReady=true;
-   if(changed){accountStatus.textContent='PROGRESSO DA NUVEM RESTAURADO.';window.location.reload();return;}
-  }else{await saveCloudProgress(localProgressSnapshot());}
+   const merged=mergeProgressSnapshots(localSave,cloudSave);let changed=false;
+   for(const [key,value] of Object.entries(merged)){if(localStorage.getItem(key)!==value){localStorage.setItem(key,value);changed=true;}}
+   await saveCloudProgress(merged);cloudSyncReady=true;
+   if(changed){accountStatus.textContent='PROGRESSO LOCAL E DA NUVEM MESCLADOS.';window.location.reload();return;}
+  }else{await saveCloudProgress(localSave);}
   cloudSyncReady=true;accountStatus.textContent='CONECTADO — progresso sincronizado com a nuvem.';
  }catch(error){cloudSyncReady=false;accountStatus.textContent='FALHA NA SINCRONIZAÇÃO: '+(error instanceof Error?error.message:'erro desconhecido');}
 }
