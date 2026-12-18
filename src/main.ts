@@ -55,6 +55,9 @@ const achievementButton=document.querySelector<HTMLButtonElement>('#achievementB
 const achievementPanel=document.querySelector<HTMLDivElement>('#achievementPanel')!;
 const achievementList=document.querySelector<HTMLDivElement>('#achievementList')!;
 const closeAchievements=document.querySelector<HTMLButtonElement>('#closeAchievements')!;
+const bossRelicStatus=document.querySelector<HTMLDivElement>('#bossRelicStatus')!;
+const stageClearSummary=document.querySelector<HTMLParagraphElement>('#stageClearSummary')!;
+const stageClearReward=document.querySelector<HTMLParagraphElement>('#stageClearReward')!;
 
 
 const app = new pc.Application(canvas, {
@@ -1224,11 +1227,12 @@ function renderAchievements(){
 function updateBossChoiceUI(){
  const unlocked=bossProgress.defeated;
  bossFirstChoice.innerHTML='';
- if(!unlocked.length){const o=document.createElement('option');o.value='cerberus';o.textContent='DERROTE UM CHEFÃO PARA DESBLOQUEAR A ESCOLHA';bossFirstChoice.appendChild(o);bossFirstChoice.disabled=true;return;}
+ if(!unlocked.length){const o=document.createElement('option');o.value='cerberus';o.textContent='DERROTE UM CHEFÃO PARA DESBLOQUEAR A ESCOLHA';bossFirstChoice.appendChild(o);bossFirstChoice.disabled=true;bossRelicStatus.textContent='RELÍQUIAS: NENHUMA';return;}
  for(const id of unlocked){const o=document.createElement('option');o.value=id;o.textContent=id==='cerberus'?'CERBERUS':'TITAN-01';bossFirstChoice.appendChild(o);}
  bossFirstChoice.disabled=false;
  if(!unlocked.includes(firstBossChoice))firstBossChoice=unlocked[0];
  bossFirstChoice.value=firstBossChoice;
+ const relics=bossProgress.abilities.map(id=>id==='cerberus_hunt'?'NÚCLEO DE CAÇA (+1 DANO A CHEFES)':'REATOR DE EMERGÊNCIA (+1 VIDA INICIAL)');bossRelicStatus.textContent='RELÍQUIAS: '+(relics.join(' · ')||'NENHUMA');
 }
 function registerBossDefeat(id:BossId){
  if(developerTestMode)return;
@@ -1239,6 +1243,7 @@ function registerBossDefeat(id:BossId){
   if(!bossProgress.abilities.includes(relic))bossProgress.abilities.push(relic);
   persistBossProgress();
   awardAchievement(id==='cerberus'?'cerberus_slayer':'titan_slayer');
+  stageClearReward.textContent=id==='cerberus'?'ITEM ESPECIAL: NÚCLEO DE CAÇA — HABILIDADE PERMANENTE: +1 DANO CONTRA CHEFES.':'ITEM ESPECIAL: REATOR DE EMERGÊNCIA — HABILIDADE PERMANENTE: +1 VIDA NO INÍCIO DE CADA CORRIDA.';
   message.textContent=id==='cerberus'?'RELÍQUIA OBTIDA: NÚCLEO DE CAÇA — +1 DANO CONTRA CHEFES':'RELÍQUIA OBTIDA: REATOR DE EMERGÊNCIA — +1 VIDA NO INÍCIO DA CORRIDA';
  }
  if(bossProgress.defeated.includes('cerberus')&&bossProgress.defeated.includes('titan'))awardAchievement('boss_collector');
@@ -1287,6 +1292,8 @@ function showRunEnd(){
 function showStageClear(){
  active=false;bossActive=false;boss.enabled=false;bossHud.style.display='none';
  document.exitPointerLock?.();awardRunGold();
+ stageClearSummary.textContent=(currentBossKind==='cerberus'?'CERBERUS':'TITAN-01')+' NEUTRALIZADO. A PRÓXIMA OPERAÇÃO AGUARDA.';
+ if(!stageClearReward.textContent)stageClearReward.textContent='CHEFÃO DERROTADO NOVAMENTE — NENHUMA NOVA RELÍQUIA.';
  runEndPanel.style.display='none';stagePanel.style.display='grid';
 }
 function beginNextStage(){
@@ -1668,6 +1675,11 @@ runMenuButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneA
  runAgainButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
 runShopButton.addEventListener('click',()=>{runEndPanel.style.display='none';openShop();});
 nextStageButton.addEventListener('click',beginNextStage);
+bossFirstChoice.addEventListener('change',()=>setFirstBossChoice(bossFirstChoice.value));
+achievementButton.addEventListener('click',()=>{renderAchievements();achievementPanel.style.display='grid';});
+closeAchievements.addEventListener('click',()=>{achievementPanel.style.display='none';});
+achievementPanel.addEventListener('click',event=>{if(event.target===achievementPanel)achievementPanel.style.display='none';});
+renderAchievements();updateBossChoiceUI();
 startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;developerTestMode=false;developerBossOverride=null;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=bossProgress.abilities.includes('cerberus_hunt')?2:1;lives=bossProgress.abilities.includes('titan_reactor')?4:3;score=0;eliminated=0;ammo=12;bonusRunGold=0;sniperAmmo=0;shotgunAmmo=0;setRunWeapon('pistol');void startProceduralMusic();active=false;inCover=false;coverHeld=false;deploymentActive=true;deploymentTime=0;deploymentOverlay.style.display='grid';deploymentProgress.style.width='0%';camera.setPosition(-1.45,2.25,10.1);camera.setEulerAngles(pitch-3.2,yaw+8,0);camera.camera!.fov=78;const now=performance.now()/1000;targets.filter(t=>t.group===0&&!t.civilian).forEach(t=>t.spawnTime=now);intro.style.display='none';canvas.focus();canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
