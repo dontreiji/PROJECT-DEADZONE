@@ -1477,7 +1477,7 @@ if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
 }
 
 // Test-only controls are exposed in Vite development mode for deterministic browser lifecycle tests.
-if (import.meta.env.DEV) {
+if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
   (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void } }).__DEADZONE_TEST__ = {
     forceRunEnd: () => showRunEnd(),
   };
