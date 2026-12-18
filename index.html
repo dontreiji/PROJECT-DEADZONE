@@ -19,7 +19,7 @@
     button{background:#18242c;color:#fff;border:1px solid #53636c;padding:12px 18px;font-weight:bold;letter-spacing:1px;cursor:pointer}
     button:hover{background:#293d48}
     #intro{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,#05090de8,#05090d99),radial-gradient(circle at center,#24343d,#070b0f);z-index:5}
-    #panel{max-width:560px;padding:38px;border:1px solid #4b5a61;background:#0b1218eF;text-align:center}
+    #panel{max-width:600px;padding:38px;border:1px solid #4b5a61;background:#0b1218ef;text-align:center}.mode-title{margin:24px 0 12px;color:#dce7ec;font-size:13px;letter-spacing:2px}.mode-buttons{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}.mode-buttons button{min-width:190px}.mode-buttons .vr{border-color:#69717a;color:#c4cbd0;background:#20282e}.hint{font-size:12px;color:#9aaab2;margin-top:12px}
     h1{font-size:clamp(30px,6vw,56px);line-height:1;margin:0 0 12px;letter-spacing:3px}
     h1 span{color:#e94b4b}p{color:#b7c4ca;line-height:1.6}.sub{font-size:12px;letter-spacing:4px;color:#9aaab2}
     @media(max-width:600px){.top{padding:12px}.brand{font-size:14px}#controls{bottom:10px}button{padding:10px}}
@@ -33,7 +33,7 @@
     <div id="crosshair"></div><div id="message">ELIMINE AS AMEAÇAS</div>
     <div id="controls"><button id="cover">ENTRAR EM COVER [ESPAÇO]</button><button id="reload">RECARREGAR [R]</button></div>
   </div>
-  <div id="intro"><div id="panel"><div class="sub">PLAYCANVAS • BROWSER PROTOTYPE</div><h1>PROJECT:<br><span>DEADZONE</span></h1><p>Um FPS on-rails de sobrevivência. Elimine os hostis, preserve os civis e use cobertura para evitar disparos.</p><p><b>Mouse:</b> mirar e atirar · <b>Espaço:</b> cobertura · <b>R:</b> recarregar</p><button id="start">INICIAR OPERAÇÃO</button></div></div>
+  <div id="intro"><div id="panel"><div class="sub">PLAYCANVAS • BROWSER PROTOTYPE</div><h1>PROJECT:<br><span>DEADZONE</span></h1><p>Um FPS on-rails de sobrevivência. Elimine os hostis, preserve os civis e use cobertura para evitar disparos.</p><div class="mode-title">ESCOLHA O MODO DE JOGO</div><div class="mode-buttons"><button id="start">MOUSE / TECLADO</button><button id="vr" class="vr">MODO VR</button></div><p class="hint">Desktop: mouse para mirar e atirar · Espaço: cobertura · R: recarregar</p><p id="vrNotice" class="hint" aria-live="polite">O modo VR está em desenvolvimento e ainda não pode ser iniciado.</p></div></div>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>
