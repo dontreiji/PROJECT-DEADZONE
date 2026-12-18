@@ -4,7 +4,7 @@ test('carrega a interface e inicializa o canvas 3D', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/PROJECT-DEADZONE/');
   await expect(page).toHaveTitle(/PROJECT: DEADZONE/);
   await expect(page.locator('#game')).toBeVisible();
   await expect(page.locator('#intro')).toBeVisible();
@@ -22,7 +22,7 @@ test('inicia uma corrida e alterna cobertura', async ({ page }) => {
   const pageErrors: string[] = [];
   page.on('pageerror', error => pageErrors.push(error.message));
 
-  await page.goto('/');
+  await page.goto('/PROJECT-DEADZONE/');
   await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
 
   await expect(page.locator('#intro')).toBeHidden();
@@ -39,7 +39,7 @@ test('inicia uma corrida e alterna cobertura', async ({ page }) => {
 });
 
 test('informa corretamente que WebXR ainda não está disponível', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/PROJECT-DEADZONE/');
   await page.getByRole('button', { name: 'MODO VR' }).click();
   await expect(page.locator('#vrNotice')).toContainText('ainda estão em desenvolvimento');
   await expect(page.locator('#intro')).toBeVisible();
