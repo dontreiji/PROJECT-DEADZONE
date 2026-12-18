@@ -723,6 +723,7 @@ async function showBossBriefing() {
   bossBriefingOpen = true;
   const stage=Number(localStorage.getItem('deadzoneStage')||'1');
   currentBossKind=stage%2===0?'titan':'cerberus';
+  bossMusicTheme=currentBossKind; 
   bossHudName.textContent=currentBossKind==='cerberus'?'CERBERUS // CÃO INFERNAL':'TITAN-01';
   bossBlueprintTitle.textContent=currentBossKind==='cerberus'?'CERBERUS — TRÊS CABEÇAS':'TITAN-01';
   bossWarningWord.textContent=currentBossKind==='cerberus'?'CERBERUS WARNING':'WARNING';
@@ -1248,8 +1249,9 @@ function updateHud() {
    stats.innerHTML = 'VIDAS: '+lives+'<br>AMEAÇAS: '+remaining+'<br>PONTUAÇÃO: '+score+'<br>SUPRIMENTOS: '+coins+'<br>'+shownWeapon+': '+shownAmmo+(equippedRunWeapon==='pistol'?' / ∞':'');
   updateCosmeticHud();
   bossHud.style.display = bossActive ? 'block' : 'none';
-  bossHealthFill.style.width = `${Math.max(0, bossHP / 14) * 100}%`;
-  bossHealthText.textContent = `${bossHP} / 14`;
+  const bossMaxHp=currentBossKind==='cerberus'?(cerberusForm===1?3:12):14;
+  bossHealthFill.style.width = `${Math.max(0, bossHP / bossMaxHp) * 100}%`;
+  bossHealthText.textContent = `${bossHP} / ${bossMaxHp}`;
   coverButton.textContent = coverMode === 'hold'
     ? (inCover ? 'SEGURE PARA SAIR DO COVER' : 'SOLTE PARA ENTRAR NO COVER')
     : (inCover ? 'SAIR DO COVER [ESPAÇO]' : 'ENTRAR EM COVER [ESPAÇO]');
@@ -1400,7 +1402,11 @@ function shoot() {
       playerShotEnd=playerShotStart.clone().add(direction.clone().mulScalar(hitDistance));
     }
   }
-  if (bossActive && boss.enabled && bossPhase === 'vulnerable' && bossCoreGlow.enabled) {
+  if (bossActive && boss.enabled && bossPhase === 'vulnerable' && currentBossKind==='cerberus') {
+    let nearestHead:typeof cerberusHeadGroups[number]|null=null,nearestHeadDistance=Infinity;
+    for(const head of cerberusHeadGroups){if(!head.root.enabled)continue;const v=head.root.getPosition().clone().sub(playerShotStart),d=v.length();if(v.normalize().dot(direction)>.95&&d<nearestHeadDistance){nearestHead=head;nearestHeadDistance=d;}}
+    if(nearestHead){nearestShotDistance=nearestHeadDistance;playerShotEnd=nearestHead.root.getPosition().clone();}
+  } else if (bossActive && boss.enabled && bossPhase === 'vulnerable' && bossCoreGlow.enabled) {
     const bossPoint = bossCoreGlow.getPosition().clone();
     const candidate = bossPoint.clone().sub(playerShotStart);
     const bossDistance = candidate.length();
