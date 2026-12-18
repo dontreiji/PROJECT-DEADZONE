@@ -68,4 +68,5 @@ $$;
 
 revoke all on function public.submit_run_score(uuid,integer,integer,integer) from public;
 grant execute on function public.submit_run_score(uuid,integer,integer,integer) to authenticated;
+grant select, insert, update on public.player_saves to authenticated;
 grant select on public.leaderboard_entries to anon, authenticated;
