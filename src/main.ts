@@ -114,10 +114,14 @@ function makeDestructibleProp(x: number, z: number, locker = false) {
   root.addChild(latch);
   destructibleProps.push({ entity: root, health: locker ? 2 : 1, position: new pc.Vec3(x, locker ? 0.68 : 0.5, z) });
 }
+const factorySet:pc.Entity[]=[];let mainArenaFloor:pc.Entity|null=null;
 function box(name: string, position: pc.Vec3, scale: pc.Vec3, mat: pc.StandardMaterial) {
   const e = new pc.Entity(name);
   e.addComponent('render', { type: 'box', material: mat });
-  e.setPosition(position); e.setLocalScale(scale); app.root.addChild(e); return e;
+  e.setPosition(position); e.setLocalScale(scale); app.root.addChild(e);
+  if(name==='Main arena floor')mainArenaFloor=e;
+  if(/industrial|gantry|loading platform|on-rails .* ramp|perimeter wall/i.test(name))factorySet.push(e);
+  return e;
 }
 const biomeNames=['FÁBRICA','MANSÃO','NAVE ESPACIAL','DESERTO','CENTRO URBANO','SHOPPING','BALADA'];
 let biomeRoot:pc.Entity|null=null;
@@ -135,6 +139,7 @@ function applyRandomEnvironment(){
   [material(new pc.Color(.08,.07,.18)),material(new pc.Color(.26,.08,.32)),material(new pc.Color(.1,.9,.95),.4,.9)]
  ][idx];
  const [base,detail,glow]=palette;
+ factorySet.forEach(e=>e.enabled=idx===0);if(mainArenaFloor?.render)mainArenaFloor.render.material=idx===3?material(new pc.Color(.62,.42,.24)):idx===1?material(new pc.Color(.45,.43,.39),.1,.7):idx===2?material(new pc.Color(.12,.19,.23),.45,.7):idx===6?material(new pc.Color(.08,.065,.12),.2,.5):idx===5?material(new pc.Color(.38,.4,.43),.1,.6):base;
  const add=(label:string,x:number,y:number,z:number,sx:number,sy:number,sz:number,mat:pc.StandardMaterial,type:'box'|'cylinder'|'sphere'='box')=>{
   const e=new pc.Entity(label);e.addComponent('render',{type,material:mat});e.setPosition(x,y,z);e.setLocalScale(sx,sy,sz);biomeRoot!.addChild(e);return e;
  };
