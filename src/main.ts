@@ -1034,7 +1034,7 @@ function selectBuffFocus(index:number){
  buttons[buffFocusIndex].focus({preventScroll:true});
 }
 function confirmBuffSelection(){
- const buttons=[...buffChoices.querySelectorAll<HTMLButtonElement>('button')];
+ const buttons=Array.from(buffChoices.querySelectorAll<HTMLButtonElement>('button'));
  buttons[buffFocusIndex]?.click();
 }
 function showBuffSelection(segment:number,after:()=>void){
