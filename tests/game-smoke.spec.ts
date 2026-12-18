@@ -73,3 +73,31 @@ test('persiste as preferências de cobertura e sensibilidade', async ({ page }) 
   await expect(page.locator('#coverMode')).toHaveValue('hold');
   await expect(page.locator('#sensitivity')).toHaveValue('0.2');
 });
+
+
+test('Cerberus tem briefing próprio e muda para a segunda fase ao perder uma cabeça', async ({ page }) => {
+  await page.goto('/PROJECT-DEADZONE/');
+  await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
+  await page.evaluate(() => {
+    const api = (window as Window & { __DEADZONE_TEST__?: { forceCerberusEncounter: () => void } }).__DEADZONE_TEST__;
+    if (!api) throw new Error('Cerberus test bridge unavailable');
+    api.forceCerberusEncounter();
+  });
+  await expect(page.locator('#bossWarningOverlay')).toContainText('CERBERUS WARNING');
+  await expect(page.locator('#bossBriefing')).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#bossBriefingTitle')).toContainText('CERBERUS');
+  await expect(page.locator('.boss-dossier-note')).toContainText('MANDÍBULAS');
+  await page.getByRole('button', { name: 'ACEITAR MISSÃO // INICIAR COMBATE' }).click();
+  await expect(page.locator('#bossHud')).toBeVisible();
+  await expect(page.locator('#bossHudName')).toContainText('CERBERUS');
+  await page.evaluate(() => {
+    const api = (window as Window & { __DEADZONE_TEST__?: { damageCerberusHead: (index:number) => void } }).__DEADZONE_TEST__;
+    if (!api) throw new Error('Cerberus damage test hook unavailable');
+    api.damageCerberusHead(0);
+    api.damageCerberusHead(0);
+    api.damageCerberusHead(0);
+  });
+  await expect(page.locator('#bossPhaseLabel')).toContainText('FASE 02');
+  await expect(page.locator('#bossHealthText')).toHaveText('12 / 12');
+  await expect(page.locator('#bossArmorStatus')).toContainText('DUAS CABEÇAS');
+});
