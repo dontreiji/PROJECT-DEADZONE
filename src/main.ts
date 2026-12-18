@@ -15,6 +15,8 @@ const reloadModeInput = document.querySelector<HTMLSelectElement>('#reloadMode')
 const ammoRack = document.querySelector<HTMLDivElement>('#ammoRack')!;
 const muzzleFlashOverlay = document.querySelector<HTMLDivElement>('#muzzleFlashOverlay')!;
 const appElement = document.querySelector<HTMLDivElement>('#app')!;
+const musicToggle = document.querySelector<HTMLButtonElement>('#musicToggle')!;
+const musicVolume = document.querySelector<HTMLInputElement>('#musicVolume')!;
 
 const app = new pc.Application(canvas, {
   mouse: new pc.Mouse(canvas),
@@ -304,6 +306,174 @@ function startBoss() {
   message.textContent = 'ALERTA — TITAN-01 DETECTADO! ACERTE O NÚCLEO VERMELHO!';
 }
 
+
+/* Original procedural industrial-techno / dubstep score.
+   All sounds are synthesized at runtime; no recordings, samples or borrowed melodies. */
+type AudioContextWithWebkit = Window & { webkitAudioContext?: typeof AudioContext };
+let musicContext: AudioContext | null = null;
+let musicMaster: GainNode | null = null;
+let musicCompressor: DynamicsCompressorNode | null = null;
+let musicNoise: AudioBuffer | null = null;
+let musicEnabled = localStorage.getItem('deadzoneMusicEnabled') !== 'false';
+let musicLevel = Number(localStorage.getItem('deadzoneMusicVolume') || '0.42');
+let musicStep = 0;
+let nextMusicStepAt = 0;
+let musicBpm = 112;
+musicVolume.value = String(musicLevel);
+function syncMusicButton() {
+  musicToggle.textContent = musicEnabled ? 'MÚSICA: ON' : 'MÚSICA: OFF';
+  musicToggle.setAttribute('aria-pressed', String(musicEnabled));
+}
+function initProceduralMusic() {
+  if (musicContext) return;
+  const AudioCtor = window.AudioContext || (window as AudioContextWithWebkit).webkitAudioContext;
+  if (!AudioCtor) { musicToggle.textContent = 'ÁUDIO INDISPONÍVEL'; musicToggle.disabled = true; return; }
+  musicContext = new AudioCtor();
+  musicMaster = musicContext.createGain();
+  musicCompressor = musicContext.createDynamicsCompressor();
+  musicCompressor.threshold.value = -18;
+  musicCompressor.knee.value = 18;
+  musicCompressor.ratio.value = 5;
+  musicCompressor.attack.value = 0.004;
+  musicCompressor.release.value = 0.18;
+  musicMaster.gain.value = musicEnabled ? musicLevel : 0;
+  musicMaster.connect(musicCompressor);
+  musicCompressor.connect(musicContext.destination);
+  musicNoise = musicContext.createBuffer(1, musicContext.sampleRate * 1.2, musicContext.sampleRate);
+  const data = musicNoise.getChannelData(0);
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  nextMusicStepAt = musicContext.currentTime + 0.08;
+}
+function setMusicLevel() {
+  if (!musicContext || !musicMaster) return;
+  musicMaster.gain.setTargetAtTime(musicEnabled ? musicLevel : 0, musicContext.currentTime, 0.08);
+}
+function musicTone(time: number, frequency: number, duration: number, type: OscillatorType, volume: number, cutoff = 12000) {
+  if (!musicContext || !musicMaster) return;
+  const osc = musicContext.createOscillator();
+  const filter = musicContext.createBiquadFilter();
+  const gain = musicContext.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(frequency, time);
+  filter.type = 'lowpass'; filter.frequency.setValueAtTime(cutoff, time);
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, volume), time + 0.012);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+  osc.connect(filter); filter.connect(gain); gain.connect(musicMaster);
+  osc.start(time); osc.stop(time + duration + 0.025);
+}
+function musicKick(time: number, power: number) {
+  if (!musicContext || !musicMaster) return;
+  const osc = musicContext.createOscillator(), gain = musicContext.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(145, time);
+  osc.frequency.exponentialRampToValueAtTime(42, time + 0.14);
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.exponentialRampToValueAtTime(0.8 * power, time + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.23);
+  osc.connect(gain); gain.connect(musicMaster); osc.start(time); osc.stop(time + 0.25);
+}
+function musicNoiseHit(time: number, duration: number, volume: number, highpass: number, resonance = 0.7) {
+  if (!musicContext || !musicMaster || !musicNoise) return;
+  const source = musicContext.createBufferSource();
+  const filter = musicContext.createBiquadFilter(), gain = musicContext.createGain();
+  source.buffer = musicNoise; filter.type = 'highpass'; filter.frequency.value = highpass; filter.Q.value = resonance;
+  gain.gain.setValueAtTime(volume, time);
+  gain.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+  source.connect(filter); filter.connect(gain); gain.connect(musicMaster);
+  source.start(time); source.stop(time + duration);
+}
+function musicBass(time: number, frequency: number, duration: number, intensity: number, wobble: boolean) {
+  if (!musicContext || !musicMaster) return;
+  const osc = musicContext.createOscillator(), sub = musicContext.createOscillator();
+  const filter = musicContext.createBiquadFilter(), gain = musicContext.createGain();
+  const lfo = musicContext.createOscillator(), lfoGain = musicContext.createGain();
+  osc.type = 'sawtooth'; osc.frequency.setValueAtTime(frequency, time);
+  sub.type = 'sine'; sub.frequency.setValueAtTime(frequency / 2, time);
+  filter.type = 'lowpass'; filter.Q.value = 5;
+  filter.frequency.setValueAtTime(wobble ? 240 : 680, time);
+  if (wobble) {
+    lfo.type = 'sine'; lfo.frequency.value = 5.2 + intensity * 2.2;
+    lfoGain.gain.value = 520 + intensity * 260;
+    lfo.connect(lfoGain); lfoGain.connect(filter.frequency); lfo.start(time); lfo.stop(time + duration);
+  }
+  gain.gain.setValueAtTime(0.0001, time);
+  gain.gain.exponentialRampToValueAtTime(0.23 * intensity, time + 0.018);
+  gain.gain.setTargetAtTime(0.075 * intensity, time + 0.035, 0.07);
+  gain.gain.setValueAtTime(0.0001, time + duration);
+  osc.connect(filter); sub.connect(filter); filter.connect(gain); gain.connect(musicMaster);
+  osc.start(time); sub.start(time); osc.stop(time + duration + 0.02); sub.stop(time + duration + 0.02);
+}
+function musicImpact(time: number, frequency: number, intensity: number) {
+  musicTone(time, frequency, 0.16, 'square', 0.035 * intensity, 1800);
+  musicTone(time + 0.012, frequency * 1.5, 0.11, 'triangle', 0.018 * intensity, 2600);
+}
+function scheduleMusicStep(time: number, step: number, bpm: number, intensity: number, bossMode: boolean) {
+  const beat = step % 16;
+  const bar = Math.floor(step / 16);
+  const rootNotes = [55, 55, 65.41, 73.42, 55, 82.41, 73.42, 65.41];
+  const root = rootNotes[(bar + (bossMode ? 2 : 0)) % rootNotes.length];
+  const sixteenth = 60 / bpm / 4;
+  const aggressive = intensity > 0.65;
+  if (beat % 4 === 0) musicKick(time, 0.78 + intensity * 0.22);
+  if (beat === 4 || beat === 12) musicNoiseHit(time, 0.19, 0.18 + intensity * 0.07, 900, 0.8);
+  if (beat % 2 === 1) musicNoiseHit(time, 0.035, 0.045 + intensity * 0.035, 7200, 0.5);
+  if (beat === 2 || beat === 10 || (aggressive && (beat === 7 || beat === 15))) {
+    musicTone(time, 880 + (beat % 4) * 110, 0.045, 'square', 0.025 + intensity * 0.018, 9500);
+  }
+  const bassPattern = [0, 0, 3, 0, 5, 0, 3, 7, 0, 0, 5, 3, 7, 5, 3, 2];
+  const note = bassPattern[beat];
+  if (beat % 2 === 0 || (aggressive && beat % 4 === 3)) {
+    const semitones = [0, 3, 5, 7, 10, 12, 10, 7, 5, 3, 0, -2, 0, 5, 7, 10];
+    const freq = root * Math.pow(2, semitones[(note + (bar % 2) * 2) % 16] / 12);
+    musicBass(time, freq, sixteenth * (beat % 4 === 0 ? 2.7 : 1.55), intensity, aggressive && (beat % 4 === 0 || beat % 4 === 2));
+  }
+  if (beat === 0 || (bossMode && beat === 8)) {
+    const chordRoot = root * (bar % 4 === 3 ? 1.122 : 1);
+    musicImpact(time, chordRoot * 4, intensity);
+    musicTone(time, chordRoot * 3, sixteenth * 3.8, 'sawtooth', 0.018 * intensity, 1500);
+  }
+  if (bossMode && (beat === 6 || beat === 14)) {
+    musicNoiseHit(time, 0.22, 0.075 * intensity, 1800, 1.8);
+    musicTone(time, 42, 0.25, 'sine', 0.11, 180);
+  }
+}
+function updateProceduralMusic(dt: number) {
+  if (!active || !musicContext || !musicEnabled || musicContext.state !== 'running') return;
+  const progression = Math.min(1, eliminated / 7 + (currentGroup ? 0.18 : 0));
+  const bossMode = bossActive && boss.enabled;
+  const targetBpm = bossMode ? 156 : 112 + progression * 32;
+  musicBpm += (targetBpm - musicBpm) * Math.min(1, dt * 0.45);
+  const intensity = bossMode ? 1 : 0.36 + progression * 0.54;
+  const stepDuration = 60 / musicBpm / 4;
+  const now = musicContext.currentTime;
+  while (nextMusicStepAt < now + 0.12) {
+    scheduleMusicStep(nextMusicStepAt, musicStep, musicBpm, intensity, bossMode);
+    musicStep++;
+    nextMusicStepAt += stepDuration;
+  }
+}
+async function startProceduralMusic() {
+  initProceduralMusic();
+  if (!musicContext) return;
+  try {
+    await musicContext.resume();
+    if (!musicStep) nextMusicStepAt = musicContext.currentTime + 0.06;
+    setMusicLevel();
+  } catch { musicToggle.textContent = 'CLIQUE PARA ATIVAR ÁUDIO'; }
+}
+musicToggle.addEventListener('click', async () => {
+  musicEnabled = !musicEnabled;
+  localStorage.setItem('deadzoneMusicEnabled', String(musicEnabled));
+  syncMusicButton();
+  if (musicEnabled) await startProceduralMusic(); else setMusicLevel();
+});
+musicVolume.addEventListener('input', () => {
+  musicLevel = Number(musicVolume.value);
+  localStorage.setItem('deadzoneMusicVolume', String(musicLevel));
+  setMusicLevel();
+});
+syncMusicButton();
+
 let lives = 3, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
 let reloading = false;
 let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6;
@@ -506,12 +676,13 @@ window.addEventListener('keydown', (event) => {
 coverButton.addEventListener('click', toggleCover);
 reloadButton.addEventListener('click', reload);
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
-startButton.addEventListener('click', () => { active = true; const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { void startProceduralMusic(); active = true; const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 
 // Articulated death animation: connected limbs swing and settle in a stylized ragdoll fall.
 app.on('update', (dt: number) => {
+  updateProceduralMusic(dt);
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
     bossPhaseTime += dt;
