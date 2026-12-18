@@ -676,7 +676,7 @@ function consumeElementalBonus(bossId:BossId,baseDamage:number):number{
  const multiplier=elementalDamageMultiplier(bossId,selectedElementAmmo);
  if(multiplier<=1)return baseDamage;
  elementalAmmo[selectedElementAmmo]--;
- const bonus=Math.round(baseDamage*multiplier);
+ const bonus=baseDamage*multiplier;
  message.textContent='FRAQUEZA ELEMENTAL EXPLORADA! '+elementalAmmoName(selectedElementAmmo)+' ×'+multiplier.toFixed(2)+' · '+elementalAmmo[selectedElementAmmo]+' RESTANTES';
  if(elementalAmmo[selectedElementAmmo]<=0){selectedElementAmmo=null;}
  return bonus;
@@ -1372,6 +1372,7 @@ function renderAchievements(){
 }
 function updateBossChoiceUI(){
  const unlocked=bossProgress.defeated;
+ let ammoMigrated=false;for(const id of unlocked){const ammo=ammoRewardForBoss(id);if(!bossProgress.ammoUnlocked.includes(ammo)){bossProgress.ammoUnlocked.push(ammo);ammoMigrated=true;}}if(ammoMigrated)persistBossProgress();
  bossFirstChoice.innerHTML='';
  if(!unlocked.length){const o=document.createElement('option');o.value='cerberus';o.textContent='DERROTE UM CHEFÃO PARA DESBLOQUEAR A ESCOLHA';bossFirstChoice.appendChild(o);bossFirstChoice.disabled=true;bossRelicStatus.textContent='RELÍQUIAS: NENHUMA';return;}
  for(const id of unlocked){const o=document.createElement('option');o.value=id;o.textContent=id==='cerberus'?'CERBERUS':id==='hydra'?'HYDRA':'TITAN-01';bossFirstChoice.appendChild(o);}
@@ -1847,11 +1848,12 @@ if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostna
   }));
 }
 if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
-  (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void; forceCerberusEncounter: () => void; forceBossEncounter: (kind:BossId) => void; completeBossForTest: (kind:BossId) => void; damageCerberusHead: (index:number) => void } }).__DEADZONE_TEST__ = {
+  (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void; forceCerberusEncounter: () => void; forceBossEncounter: (kind:BossId) => void; completeBossForTest: (kind:BossId) => void; damageCerberusHead: (index:number) => void; damageHydraHead: (index:number) => void } }).__DEADZONE_TEST__ = {
     forceRunEnd: () => showRunEnd(),
     forceBossEncounter: (kind:BossId) => { developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;targets.forEach(t=>{t.alive=false;t.entity.enabled=false;});active=true;void showBossBriefing(); },
     completeBossForTest: (kind:BossId) => { developerTestMode=false;registerBossDefeat(kind); },
     forceCerberusEncounter: () => { developerTestMode=true;developerBossOverride='cerberus';currentBossKind='cerberus';bossBriefingShown=false;void showBossBriefing(); },
+    damageHydraHead: (index:number) => { const head=hydraHeadGroups[index];if(!head||!head.root.enabled)return;bossPhase='vulnerable';const origin=camera.getPosition().clone(),direction=head.mouth.getPosition().clone().sub(origin).normalize();applyBossShot(origin,direction,1); },
     damageCerberusHead: (index:number) => {
       const head=cerberusHeadGroups[index];if(!head||!head.root.enabled)return;
       bossPhase='vulnerable';const origin=camera.getPosition().clone(),direction=head.mouth.getPosition().clone().sub(origin).normalize();
