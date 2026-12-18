@@ -12,9 +12,6 @@ const sensitivityValue = document.querySelector<HTMLElement>('#sensitivityValue'
 const coverButton = document.querySelector<HTMLButtonElement>('#cover')!;
 const reloadButton = document.querySelector<HTMLButtonElement>('#reload')!;
 const reloadModeInput = document.querySelector<HTMLSelectElement>('#reloadMode')!;
-const routePanel = document.querySelector<HTMLDivElement>('#routeChoice')!;
-const shortRouteButton = document.querySelector<HTMLButtonElement>('#shortRoute')!;
-const longRouteButton = document.querySelector<HTMLButtonElement>('#longRoute')!;
 
 const app = new pc.Application(canvas, {
   mouse: new pc.Mouse(canvas),
@@ -68,6 +65,11 @@ box('Cover right brace', new pc.Vec3(2.55, 0.5, 4.5), new pc.Vec3(0.28, 1.05, 0.
 box('Forward cover barricade', new pc.Vec3(0, 0.48, -7.55), new pc.Vec3(5.8, 0.96, 0.72), coverMat);
 box('Forward cover left brace', new pc.Vec3(-2.55, 0.5, -7.55), new pc.Vec3(0.28, 1.05, 0.9), gold);
 box('Forward cover right brace', new pc.Vec3(2.55, 0.5, -7.55), new pc.Vec3(0.28, 1.05, 0.9), gold);
+// Flank barricades for reinforcements entering from protected positions.
+box('Reinforcement cover left A', new pc.Vec3(-3.35, 0.78, -11.1), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
+box('Reinforcement cover right A', new pc.Vec3(3.35, 0.78, -12.9), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
+box('Reinforcement cover left B', new pc.Vec3(-3.35, 0.78, -16.1), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
+box('Reinforcement cover right B', new pc.Vec3(3.35, 0.78, -17.2), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
 for (let i = 0; i < 6; i++) {
   box('Crate', new pc.Vec3(i % 2 ? 3.25 : -3.25, 0.65, -2 - i * 2.8), new pc.Vec3(1.1, 1.3, 1.1), concrete);
 }
@@ -76,6 +78,7 @@ type Target = {
   entity: pc.Entity; alive: boolean; elite: boolean; civilian: boolean;
   head: pc.Entity; torso: pc.Entity; headJoint: pc.Entity;
   joints: pc.Entity[]; deathTime: number; headshot: boolean; group: number; spawnTime: number;
+  spawnFrom: pc.Vec3; spawnTo: pc.Vec3; spawnWait: number; spawnElapsed: number; spawning: boolean;
 };
 const targets: Target[] = [];
 function makeLimb(parent: pc.Entity, name: string, y: number, length: number, mat: pc.StandardMaterial, width = 0.16) {
@@ -107,7 +110,7 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
   }
   const group = z > -9 ? 0 : 1;
   root.enabled = group === 0;
-  targets.push({ entity: root, alive: true, elite, civilian, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0 });
+  targets.push({ entity: root, alive: true, elite, civilian, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false });
 }
 makeTarget(-2.1, 0, -3.8);
 makeTarget(1.8, 0, -5.2);
@@ -117,6 +120,34 @@ makeTarget(2.5, 0, -12.2);
 makeTarget(-0.2, 0, -14.2, false, true);
 makeTarget(2.8, 0, -16.4);
 makeTarget(-2.4, 0, -18.2);
+
+// Physical 3D route targets: green with one bar = short; amber with three = long.
+const routePlaques: { route: 'short' | 'long'; entity: pc.Entity; position: pc.Vec3 }[] = [];
+function makeRoutePlaque(route: 'short' | 'long', x: number, mat: pc.StandardMaterial, bars: number) {
+  const root = new pc.Entity(route === 'short' ? 'SHORT ROUTE PLAQUE' : 'LONG ROUTE PLAQUE');
+  root.setPosition(x, 1.55, -1.65);
+  root.enabled = false;
+  app.root.addChild(root);
+  const backing = new pc.Entity('Plaque backing');
+  backing.addComponent('render', { type: 'box', material: coverMat });
+  backing.setLocalScale(1.35, 1.05, 0.18);
+  root.addChild(backing);
+  const face = new pc.Entity('Colored route plate');
+  face.addComponent('render', { type: 'box', material: mat });
+  face.setLocalScale(1.16, 0.86, 0.08);
+  face.setLocalPosition(0, 0, 0.12);
+  root.addChild(face);
+  for (let i = 0; i < bars; i++) {
+    const stripe = new pc.Entity('Route marker');
+    stripe.addComponent('render', { type: 'box', material: headMat });
+    stripe.setLocalScale(0.12, 0.5, 0.04);
+    stripe.setLocalPosition((i - (bars - 1) / 2) * 0.25, 0, 0.19);
+    root.addChild(stripe);
+  }
+  routePlaques.push({ route, entity: root, position: root.getPosition().clone() });
+}
+makeRoutePlaque('short', -1.55, green, 1);
+makeRoutePlaque('long', 1.55, gold, 3);
 
 let lives = 3, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
 let reloading = false;
@@ -163,7 +194,7 @@ function chooseRoute(route: 'short' | 'long') {
   if (!active || !waitingForRoute || railMoving) return;
   waitingForRoute = false;
   selectedRoute = route;
-  routePanel.style.display = 'none';
+  routePlaques.forEach(p => { p.entity.enabled = false; });
   railMoving = true;
   railProgress = 0;
   railFromZ = camera.getPosition().z;
@@ -181,8 +212,6 @@ function chooseRoute(route: 'short' | 'long') {
     message.textContent = 'ROTA CURTA — AVANÇO RÁPIDO';
   }
 }
-shortRouteButton.addEventListener('click', () => chooseRoute('short'));
-longRouteButton.addEventListener('click', () => chooseRoute('long'));
 function shoot() {
   if (!active || inCover || reloading) return;
   if (ammo <= 0) { message.textContent = 'SEM MUNIÇÃO — PRESSIONE R'; return; }
@@ -190,6 +219,26 @@ function shoot() {
   const from = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.nearClip);
   const to = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.farClip);
   const direction = to.sub(from).normalize();
+  if (waitingForRoute) {
+    let selected: 'short' | 'long' | null = null;
+    let plaqueError = Infinity;
+    for (const plaque of routePlaques) {
+      if (!plaque.entity.enabled) continue;
+      const toPlate = plaque.position.clone().sub(camera.getPosition());
+      const alignment = toPlate.normalize().dot(direction);
+      const error = 1 - alignment;
+      if (alignment > 0.992 && error < plaqueError) {
+        selected = plaque.route;
+        plaqueError = error;
+      }
+    }
+    if (selected) {
+      chooseRoute(selected);
+      return;
+    }
+    message.textContent = 'ATIRE NA PLACA VERDE (ROTA CURTA) OU DOURADA (ROTA LONGA)';
+    return;
+  }
   let best: Target | null = null, bestZone: 'head' | 'body' | null = null, bestError = Infinity;
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
@@ -259,9 +308,18 @@ app.on('update', (dt: number) => {
       camera.setPosition(0, inCover ? 0.95 : 1.65, railToZ);
       currentGroup = 1;
       if (longRouteRewardPending) { score += 500; longRouteRewardPending = false; message.textContent = 'ROTA LONGA CONCLUÍDA — BÔNUS DE EXPLORAÇÃO +500'; }
-      targets.filter(t => t.group === 1).forEach(t => {
-        t.entity.enabled = true;
-        if (!t.civilian) t.spawnTime = performance.now() / 1000;
+      const reinforcements = targets.filter(t => t.group === 1);
+      reinforcements.forEach((t, i) => {
+        const finalPosition = t.entity.getPosition().clone();
+        const side = finalPosition.x >= 0 ? 1 : -1;
+        const emergenceX = pc.math.clamp(finalPosition.x + side * 1.35, -4.0, 4.0);
+        t.spawnTo = finalPosition;
+        t.spawnFrom = new pc.Vec3(emergenceX, finalPosition.y, finalPosition.z);
+        t.entity.setPosition(t.spawnFrom);
+        t.entity.enabled = false;
+        t.spawnWait = i * 1.15;
+        t.spawnElapsed = 0;
+        t.spawning = true;
       });
       message.textContent = 'NOVO PONTO DE COMBATE — ELIMINE AS AMEAÇAS';
       updateHud();
@@ -269,9 +327,8 @@ app.on('update', (dt: number) => {
   }
   if (active && !railMoving && !waitingForRoute && currentGroup === 0 && targets.filter(t => t.group === 0 && !t.civilian).every(t => !t.alive)) {
     waitingForRoute = true;
-    routePanel.style.display = 'grid';
-    message.textContent = 'ÁREA SEGURA — ESCOLHA A PRÓXIMA ROTA';
-    document.exitPointerLock?.();
+    routePlaques.forEach(p => { p.entity.enabled = true; });
+    message.textContent = 'ATIRE NA PLACA VERDE: ROTA CURTA | DOURADA: ROTA LONGA';
   }
   if (active && !railMoving && currentGroup === 1 && targets.filter(t => t.group === 1 && !t.civilian).every(t => !t.alive)) {
     active = false;
@@ -279,6 +336,23 @@ app.on('update', (dt: number) => {
     document.exitPointerLock?.();
   }
   for (const target of targets) {
+    if (target.spawning && target.alive && currentGroup === 1 && !railMoving) {
+      if (!target.entity.enabled) {
+        target.spawnWait -= dt;
+        if (target.spawnWait <= 0) {
+          target.entity.enabled = true;
+          target.spawnTime = performance.now() / 1000;
+          target.spawnElapsed = 0;
+          message.textContent = target.civilian ? 'CIVIL NA ÁREA — CUIDADO COM O DISPARO' : 'REFORÇOS INIMIGOS AVANÇANDO!';
+        }
+      } else {
+        target.spawnElapsed += dt;
+        const progress = pc.math.clamp(target.spawnElapsed / 0.85, 0, 1);
+        const easedSpawn = progress * progress * (3 - 2 * progress);
+        target.entity.setPosition(target.spawnFrom.clone().lerp(target.spawnTo, easedSpawn));
+        if (progress >= 1) target.spawning = false;
+      }
+    }
     if (target.alive || !target.entity.enabled) continue;
     target.deathTime += dt;
     const t = Math.min(target.deathTime, 1.15);
