@@ -33,6 +33,15 @@ const closeShop = document.querySelector<HTMLButtonElement>('#closeShop')!;
 const shopButton = document.querySelector<HTMLButtonElement>('#shopButton')!;
 const buffPanel = document.querySelector<HTMLDivElement>('#buffPanel')!;
 const buffChoices = document.querySelector<HTMLDivElement>('#buffChoices')!;
+const runEndPanel=document.querySelector<HTMLDivElement>('#runEndPanel')!;
+const runEndTitle=document.querySelector<HTMLHeadingElement>('#runEndTitle')!;
+const runEndSummary=document.querySelector<HTMLParagraphElement>('#runEndSummary')!;
+const runMenuButton=document.querySelector<HTMLButtonElement>('#runMenuButton')!;
+const runAgainButton=document.querySelector<HTMLButtonElement>('#runAgainButton')!;
+const runShopButton=document.querySelector<HTMLButtonElement>('#runShopButton')!;
+const stagePanel=document.querySelector<HTMLDivElement>('#stagePanel')!;
+const nextStageButton=document.querySelector<HTMLButtonElement>('#nextStageButton')!;
+
 
 const app = new pc.Application(canvas, {
   mouse: new pc.Mouse(canvas),
@@ -462,15 +471,22 @@ let bossCoreShield!: pc.Entity;
 const boss = new pc.Entity('TITAN-01');
 boss.enabled = false;
 app.root.addChild(boss);
-const bossArmor = material(new pc.Color(0.18, 0.23, 0.27), 0.7, 0.8);
-const bossDark = material(new pc.Color(0.07, 0.09, 0.11), 0.55);
-const bossRed = material(new pc.Color(1, 0.025, 0.015), 0.25, 1);
+const bossArmor = material(new pc.Color(0.48, 0.58, 0.66), 0.92, 0.22);
+bossArmor.emissive = new pc.Color(0.12,0.2,0.28);
+bossArmor.emissiveIntensity = 0.75;
+const bossDark = material(new pc.Color(0.018, 0.025, 0.035), 0.72, 0.25);
+bossDark.emissive = new pc.Color(0.025,0.055,0.075);
+const bossRed = material(new pc.Color(1, 0.025, 0.015), 0.15, 1); bossRed.emissive=new pc.Color(1,0.015,0.005); bossRed.emissiveIntensity=3.2;
+const bossRim = material(new pc.Color(0.05,0.72,0.95),0.25,1);bossRim.emissive=new pc.Color(0.02,0.42,0.9);bossRim.emissiveIntensity=1.8;
 const bossCoreGlow = new pc.Entity('TITAN-01 exposed red weak point');
 bossCoreGlow.addComponent('render', { type: 'sphere', material: bossRed });
 bossCoreGlow.setLocalScale(0.42, 0.42, 0.22);
 bossCoreGlow.setLocalPosition(0, 1.95, 0.61);
 bossCoreGlow.enabled = false;
 boss.addChild(bossCoreGlow);
+const bossHalo=new pc.Entity('TITAN-01 cyan silhouette halo');
+bossHalo.addComponent('render',{type:'torus',material:bossRim});
+bossHalo.setLocalScale(2.5,2.5,0.12);bossHalo.setLocalPosition(0,1.65,-0.48);boss.addChild(bossHalo);
 bossCoreShield = new pc.Entity('TITAN chest armor shutter');
 bossCoreShield.addComponent('render', { type: 'box', material: bossArmor });
 bossCoreShield.setLocalScale(0.72, 0.66, 0.18);
@@ -896,6 +912,24 @@ function renderShop(){
 }
 function openShop(){renderShop();shopPanel.style.display='grid';if(active)document.exitPointerLock?.();}
 function closeShopPanel(){shopPanel.style.display='none';if(active)canvas.requestPointerLock?.();}
+function showRunEnd(){
+ if(runEndPanel.style.display==='grid')return;
+ awardRunGold();active=false;bossActive=false;boss.enabled=false;bossHud.style.display='none';
+ document.exitPointerLock?.();runEndTitle.textContent='FIM DE CORRIDA';
+ runEndSummary.textContent=`PONTUAÇÃO: ${score} · GOLD ACUMULADO NA CONTA`;
+ runEndPanel.style.display='grid';
+}
+function showStageClear(){
+ active=false;bossActive=false;boss.enabled=false;bossHud.style.display='none';
+ document.exitPointerLock?.();awardRunGold();
+ runEndPanel.style.display='none';stagePanel.style.display='grid';
+}
+function beginNextStage(){
+ const stage=Number(localStorage.getItem('deadzoneStage')||'1')+1;
+ localStorage.setItem('deadzoneStage',String(stage));
+ sessionStorage.setItem('deadzoneAutoNextStage','1');
+ window.location.reload();
+}
 function awardRunGold(){if(runFinished)return;runFinished=true;const earned=Math.max(25,Math.floor(score/35)+bonusRunGold);walletGold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;}
 let buffFocusIndex=0;
 function selectBuffFocus(index:number){
@@ -1105,8 +1139,8 @@ function shoot() {
       if (bossHP <= 0) {
         bossActive = false; boss.enabled = false; active = false; bossHud.style.display = 'none'; awardRunGold();
         score += 2500;
-        message.textContent = 'TITAN-01 DESTRUÍDO — OPERAÇÃO CONCLUÍDA · BÔNUS +2500 · PONTUAÇÃO: ' + score;
-        document.exitPointerLock?.();
+        message.textContent = 'TITAN-01 DESTRUÍDO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: ' + score;
+        showStageClear();
       }
       return;
     }
@@ -1248,9 +1282,17 @@ acceptBossBriefing.addEventListener('click', () => {
   canvas.requestPointerLock?.();
 });
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
-startButton.addEventListener('click', () => { applyRandomEnvironment();runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+runMenuButton.addEventListener('click',()=>{runEndPanel.style.display='none';intro.style.display='grid';});
+runAgainButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
+runShopButton.addEventListener('click',()=>{runEndPanel.style.display='none';openShop();});
+nextStageButton.addEventListener('click',beginNextStage);
+startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
+if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
+ sessionStorage.removeItem('deadzoneAutoNextStage');
+ queueMicrotask(()=>startButton.click());
+}
 
 // Articulated death animation: connected limbs swing and settle in a stylized ragdoll fall.
 app.on('update', (dt: number) => {
@@ -1285,7 +1327,7 @@ app.on('update', (dt: number) => {
         if (!inCover) {
           lives--;
           message.textContent = 'IMPACTO DA INVESTIDA — VOCÊ PERDEU UMA VIDA!';
-          if (lives <= 0) { lives = 0; active = false; document.exitPointerLock?.(); message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score; awardRunGold(); }
+          if (lives <= 0) { lives = 0; message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score; showRunEnd(); }
           updateHud();
         } else message.textContent = 'INVESTIDA BLOQUEADA PELA BARRICADA!';
         bossPhase = 'recovery'; bossPhaseTime = 0;
