@@ -12,7 +12,8 @@
     "test": "npm run test:unit && npm run test:e2e"
   },
   "dependencies": {
-    "playcanvas": "^2.5.0"
+    "playcanvas": "^2.5.0",
+    "@supabase/supabase-js": "^2.57.4"
   },
   "devDependencies": {
     "@playwright/test": "^1.57.0",
