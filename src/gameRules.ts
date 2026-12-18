@@ -110,11 +110,12 @@ export function normalizeBossProgress(value: unknown): BossProgress {
 }
 
 /** The selected boss starts the odd stages; the other boss follows on even stages. */
-export function bossForStage(stage: number, firstBoss: BossId, unlocked: readonly BossId[]): BossId {
+export function bossForStage(stage: number, firstBoss: BossId, unlocked: readonly BossId[], firstBossStage = 1): BossId {
   const fallback: BossId = unlocked.includes(firstBoss) ? firstBoss : 'cerberus';
   const other: BossId = fallback === 'cerberus' ? 'titan' : 'cerberus';
   const normalizedStage = Number.isFinite(stage) ? Math.max(1, Math.floor(stage)) : 1;
-  return normalizedStage % 2 === 1 ? fallback : other;
+  const anchorStage = Number.isFinite(firstBossStage) ? Math.max(1, Math.floor(firstBossStage)) : 1;
+  return (normalizedStage - anchorStage) % 2 === 0 ? fallback : other;
 }
 
 export interface AchievementState { unlocked: string[]; }
