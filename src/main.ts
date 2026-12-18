@@ -1790,7 +1790,8 @@ function damageDestructibleProp(prop: DestructibleProp) {
 }
 canvas.addEventListener('mousedown', (event) => {
   if (event.button !== 0) return;
-  if (active && document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
+  if (active && document.pointerLockElement !== canvas) canvas.requestPointerLock?.();
+  // Do not consume the first click after leaving cover just to reacquire pointer lock.
   shoot();
 });
 document.addEventListener('mousemove', (event) => {
@@ -2183,11 +2184,20 @@ app.on('update', (dt: number) => {
               message.textContent = 'BOTE DO PARASITA!';
             }
           } else if (ai.phase === 'throw') {
-            const p = Math.min(1, ai.timer / 0.34);
+            // A readable forward leap: rise into the player's sightline instead of sliding along the floor.
+            const p = Math.min(1, ai.timer / 0.52);
             const eased = p * p * (3 - 2 * p);
-            target.entity.setPosition(new pc.Vec3().lerp(ai.origin, ai.destination, eased));
-            target.entity.setEulerAngles(-24 * Math.sin(p * Math.PI), Math.sin(p * 8) * 12, 0);
+            const leapHeight = Math.sin(p * Math.PI) * 1.12;
+            const leapPosition = new pc.Vec3().lerp(ai.origin, ai.destination, eased);
+            leapPosition.y = leapHeight;
+            target.entity.setPosition(leapPosition);
+            target.entity.setEulerAngles(-38 * Math.sin(p * Math.PI), Math.sin(p * 9) * 16, Math.sin(p * Math.PI) * 9);
+            const leapScale = 0.48 + Math.sin(p * Math.PI) * 0.12;
+            target.entity.setLocalScale(leapScale, leapScale, leapScale);
+            target.torso.setLocalEulerAngles(42 + Math.sin(p * Math.PI) * 24, 0, 0);
+            target.headJoint.setLocalEulerAngles(-32 - Math.sin(p * Math.PI) * 12, 0, 0);
             if (p >= 1) {
+              target.entity.setLocalScale(.48,.48,.48);
               if (!inCover) {
                 lives = Math.max(0, lives - 1);
                 appElement.classList.remove('melee-hit');
