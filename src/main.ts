@@ -721,6 +721,19 @@ async function showBossBriefing() {
   if (bossBriefingShown || bossActive) return;
   bossBriefingShown = true;
   bossBriefingOpen = true;
+  const stage=Number(localStorage.getItem('deadzoneStage')||'1');
+  currentBossKind=stage%2===0?'titan':'cerberus';
+  bossHudName.textContent=currentBossKind==='cerberus'?'CERBERUS // CÃO INFERNAL':'TITAN-01';
+  bossBlueprintTitle.textContent=currentBossKind==='cerberus'?'CERBERUS — TRÊS CABEÇAS':'TITAN-01';
+  bossWarningWord.textContent=currentBossKind==='cerberus'?'CERBERUS WARNING':'WARNING';
+  bossBriefingNote.textContent=currentBossKind==='cerberus'?'PONTOS FRACOS: AS TRÊS MANDÍBULAS. ATAQUE DURANTE A ABERTURA DAS BOCAS. AO PERDER UMA CABEÇA, AS DUAS RESTANTES ENTRAM EM FÚRIA.':'PONTO VULNERÁVEL: NÚCLEO VERMELHO NO TÓRAX — EXPOSTO SOMENTE APÓS A INVESTIDA.';
+  if(currentBossKind==='cerberus'){
+    bossBlueprintArt.setAttribute('aria-label','Blueprint do Cerberus com três cabeças e mandíbulas vulneráveis');
+    bossBlueprintArt.innerHTML='<defs><pattern id="cbpGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#73c9dc" stroke-opacity=".18"/></pattern></defs><rect width="900" height="570" fill="url(#cbpGrid)" stroke="#80d9e8"/><g fill="none" stroke="#a8e8f0" stroke-width="4"><path d="M250 290L310 205 590 205 650 290 590 365H310Z M340 205L280 130 340 90 390 195 M450 205V92L450 45 510 82 510 195 M510 195L560 90 620 130 570 220 M330 365L300 460 350 500 400 380 M570 365L600 460 550 500 500 380"/></g><g fill="#ff3b37" stroke="#ff6969" stroke-width="3"><circle cx="340" cy="170" r="42"/><circle cx="450" cy="120" r="45"/><circle cx="560" cy="170" r="42"/></g><g fill="none" stroke="#ff5555" stroke-width="3"><path d="M380 180L700 90H825M490 130L700 250H825M600 180L700 410H825"/></g><g fill="#ff8b85" font-family="Arial" font-weight="900" font-size="20" letter-spacing="3"><text x="710" y="78">HEAD 01</text><text x="710" y="238">HEAD 02</text><text x="710" y="398">HEAD 03</text></g><g fill="#9edee8" font-family="Arial" font-size="15" letter-spacing="2"><text x="42" y="48">CERBERUS / FRONT ELEVATION</text><text x="42" y="535">TRIPLE THREAT / OMEGA CLASS</text><text x="710" y="520">WEAK POINT: MAWS</text></g>';
+  }else{
+    bossBlueprintArt.setAttribute('aria-label','Blueprint do TITAN-01');
+    bossBlueprintArt.innerHTML=titanBlueprintMarkup;
+  }
   document.exitPointerLock?.();
   message.textContent = 'ALERTA CRÍTICO — AMEAÇA CLASSE ÔMEGA';
   bossMusicMode = true;
@@ -734,7 +747,7 @@ async function showBossBriefing() {
   bossWarningOverlay.classList.remove('warning-active');
   bossWarningOverlay.style.display = 'none';
   bossBriefing.style.display = 'grid';
-  message.textContent = 'BRIEFING TÁTICO — TITAN-01';
+  message.textContent = currentBossKind==='cerberus'?'BRIEFING TÁTICO — CERBERUS':'BRIEFING TÁTICO — TITAN-01';
 }
 
 function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
