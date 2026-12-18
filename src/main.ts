@@ -51,7 +51,37 @@ const green = material(new pc.Color(0.12, 0.48, 0.25));
 const headMat = material(new pc.Color(0.82, 0.68, 0.54));
 const limbMat = material(new pc.Color(0.28, 0.32, 0.35));
 const coverMat = material(new pc.Color(0.25, 0.29, 0.3), 0.35);
+const civilianCloth = material(new pc.Color(0.12, 0.42, 0.24), 0.05, 0.4);
+const civilianPants = material(new pc.Color(0.12, 0.19, 0.25), 0.05, 0.4);
+const medicWhite = material(new pc.Color(0.88, 0.92, 0.88), 0.05, 0.5);
+const medicRed = material(new pc.Color(0.82, 0.08, 0.07), 0.05, 0.5);
+const propWood = material(new pc.Color(0.34, 0.25, 0.16), 0.05, 0.25);
+const propMetal = material(new pc.Color(0.25, 0.34, 0.37), 0.55, 0.65);
+const propAccent = material(new pc.Color(0.82, 0.55, 0.16), 0.25, 0.5);
 
+type DestructibleProp = { entity: pc.Entity; health: number; position: pc.Vec3; };
+const destructibleProps: DestructibleProp[] = [];
+function makeDestructibleProp(x: number, z: number, locker = false) {
+  const root = new pc.Entity(locker ? 'Destructible supply locker' : 'Destructible supply crate');
+  root.setPosition(x, 0, z);
+  app.root.addChild(root);
+  const body = new pc.Entity('Supply container body');
+  body.addComponent('render', { type: 'box', material: locker ? propMetal : propWood });
+  body.setLocalScale(locker ? 0.82 : 0.92, locker ? 1.25 : 0.92, locker ? 0.62 : 0.82);
+  body.setLocalPosition(0, locker ? 0.68 : 0.5, 0);
+  root.addChild(body);
+  const stripe = new pc.Entity('Container identification stripe');
+  stripe.addComponent('render', { type: 'box', material: propAccent });
+  stripe.setLocalScale(locker ? 0.84 : 0.94, 0.09, 0.035);
+  stripe.setLocalPosition(0, locker ? 0.72 : 0.53, locker ? 0.325 : 0.425);
+  root.addChild(stripe);
+  const latch = new pc.Entity('Container latch');
+  latch.addComponent('render', { type: 'box', material: coverMat });
+  latch.setLocalScale(0.12, 0.18, 0.055);
+  latch.setLocalPosition(0, locker ? 0.7 : 0.5, locker ? 0.36 : 0.46);
+  root.addChild(latch);
+  destructibleProps.push({ entity: root, health: locker ? 2 : 1, position: new pc.Vec3(x, locker ? 0.68 : 0.5, z) });
+}
 function box(name: string, position: pc.Vec3, scale: pc.Vec3, mat: pc.StandardMaterial) {
   const e = new pc.Entity(name);
   e.addComponent('render', { type: 'box', material: mat });
@@ -79,9 +109,12 @@ box('Reinforcement cover left A', new pc.Vec3(-3.35, 0.78, -11.1), new pc.Vec3(1
 box('Reinforcement cover right A', new pc.Vec3(3.35, 0.78, -12.9), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
 box('Reinforcement cover left B', new pc.Vec3(-3.35, 0.78, -16.1), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
 box('Reinforcement cover right B', new pc.Vec3(3.35, 0.78, -17.2), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
-for (let i = 0; i < 6; i++) {
-  box('Crate', new pc.Vec3(i % 2 ? 3.25 : -3.25, 0.65, -2 - i * 2.8), new pc.Vec3(1.1, 1.3, 1.1), concrete);
-}
+makeDestructibleProp(-3.15, -3.0);
+makeDestructibleProp(3.15, -6.1, true);
+makeDestructibleProp(-3.15, -8.8, true);
+makeDestructibleProp(3.15, -14.6);
+makeDestructibleProp(-3.15, -17.2, true);
+makeDestructibleProp(3.15, -19.5);
 
 type Target = {
   entity: pc.Entity; alive: boolean; elite: boolean; civilian: boolean;
@@ -92,6 +125,7 @@ type Target = {
   deathVelocity: pc.Vec3; deathAngularVelocity: pc.Vec3; jointPose: number[]; jointVelocity: number[];
 };
 const targets: Target[] = [];
+const rescuedCivilians = new Set<Target>();
 function makeLimb(parent: pc.Entity, name: string, y: number, length: number, mat: pc.StandardMaterial, width = 0.16) {
   const part = new pc.Entity(name);
   part.addComponent('render', { type: 'capsule', material: mat });
@@ -108,19 +142,41 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
   const neck = new pc.Entity('Neck'); neck.setLocalPosition(0, 1.48, 0); root.addChild(neck);
   const head = new pc.Entity('Head'); head.addComponent('render', { type: 'sphere', material: headMat });
   head.setLocalScale(0.27, 0.29, 0.27); head.setLocalPosition(0, 0.22, 0); neck.addChild(head);
+  if (civilian) {
+    const satchel = new pc.Entity('Medic first-aid satchel');
+    satchel.addComponent('render', { type: 'box', material: propMetal });
+    satchel.setLocalScale(0.28, 0.34, 0.16);
+    satchel.setLocalPosition(-0.3, 1.02, 0.13);
+    root.addChild(satchel);
+    const crossV = new pc.Entity('Medic cross vertical');
+    crossV.addComponent('render', { type: 'box', material: medicWhite });
+    crossV.setLocalScale(0.055, 0.2, 0.025);
+    crossV.setLocalPosition(-0.3, 1.04, 0.22);
+    root.addChild(crossV);
+    const crossH = new pc.Entity('Medic cross horizontal');
+    crossH.addComponent('render', { type: 'box', material: medicWhite });
+    crossH.setLocalScale(0.17, 0.055, 0.025);
+    crossH.setLocalPosition(-0.3, 1.04, 0.22);
+    root.addChild(crossH);
+    const armband = new pc.Entity('Medic armband');
+    armband.addComponent('render', { type: 'box', material: medicWhite });
+    armband.setLocalScale(0.08, 0.13, 0.16);
+    armband.setLocalPosition(0.31, 1.23, 0.015);
+    root.addChild(armband);
+  }
   const joints: pc.Entity[] = [];
   let rightShoulder!: pc.Entity, rightElbow!: pc.Entity;
   for (const side of [-1, 1]) {
     const shoulder = new pc.Entity('Shoulder joint'); shoulder.setLocalPosition(side * 0.27, 1.38, 0); root.addChild(shoulder); joints.push(shoulder);
     if (side === 1) rightShoulder = shoulder;
-    makeLimb(shoulder, 'Upper arm', -0.22, 0.48, limbMat, 0.13);
+    makeLimb(shoulder, 'Upper arm', -0.22, 0.48, civilian ? civilianCloth : limbMat, 0.13);
     const elbow = new pc.Entity('Elbow joint'); elbow.setLocalPosition(0, -0.43, 0); shoulder.addChild(elbow); joints.push(elbow);
     if (side === 1) rightElbow = elbow;
-    makeLimb(elbow, 'Forearm', -0.2, 0.43, limbMat, 0.105);
+    makeLimb(elbow, 'Forearm', -0.2, 0.43, civilian ? civilianCloth : limbMat, 0.105);
     const hip = new pc.Entity('Hip joint'); hip.setLocalPosition(side * 0.15, 0.78, 0); root.addChild(hip); joints.push(hip);
-    makeLimb(hip, 'Thigh', -0.25, 0.56, limbMat, 0.16);
+    makeLimb(hip, 'Thigh', -0.25, 0.56, civilian ? civilianPants : limbMat, 0.16);
     const knee = new pc.Entity('Knee joint'); knee.setLocalPosition(0, -0.5, 0); hip.addChild(knee); joints.push(knee);
-    makeLimb(knee, 'Shin', -0.23, 0.52, limbMat, 0.12);
+    makeLimb(knee, 'Shin', -0.23, 0.52, civilian ? civilianPants : limbMat, 0.12);
   }
   let weapon: pc.Entity;
   if (!civilian) {
@@ -603,7 +659,7 @@ musicVolume.addEventListener('input', () => {
 });
 syncMusicButton();
 
-let lives = 3, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
+let lives = 3, coins = 0, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
 let reloading = false;
 let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6;
 let waitingForRoute = false, railCurveX = 0;
@@ -651,7 +707,7 @@ function renderAmmoRack(eject = false) {
 }
 function updateHud() {
   renderAmmoRack();
-  stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7${bossActive ? `<br>TITAN-01: ${bossHP}/14` : ''}<br>PONTUAÇÃO: ${score}<br>MUNIÇÃO: ${ammo} / ∞`;
+  stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7${bossActive ? `<br>TITAN-01: ${bossHP}/14` : ''}<br>PONTUAÇÃO: ${score}<br>MOEDAS: ${coins}<br>MUNIÇÃO: ${ammo} / ∞`;
   coverButton.textContent = coverMode === 'hold'
     ? (inCover ? 'SEGURE PARA SAIR DO COVER' : 'SOLTE PARA ENTRAR NO COVER')
     : (inCover ? 'SAIR DO COVER [ESPAÇO]' : 'ENTRAR EM COVER [ESPAÇO]');
@@ -739,6 +795,21 @@ function shoot() {
     return;
   }
   let nearestShotDistance = playerShotEnd.clone().sub(playerShotStart).length();
+  let bestProp: DestructibleProp | null = null;
+  let bestPropDistance = Infinity;
+  for (const prop of destructibleProps) {
+    if (!prop.entity.enabled) continue;
+    const candidate = prop.position.clone().sub(playerShotStart);
+    const distance = candidate.length();
+    if (candidate.normalize().dot(direction) > 0.986 && distance < bestPropDistance) {
+      bestProp = prop;
+      bestPropDistance = distance;
+      if (distance < nearestShotDistance) {
+        nearestShotDistance = distance;
+        playerShotEnd = prop.position.clone();
+      }
+    }
+  }
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
     const candidate = target.torso.getPosition().clone().sub(playerShotStart);
@@ -773,6 +844,11 @@ function shoot() {
         best = target; bestZone = zone.name; bestError = 1 - alignment; bestDistance = distance;
       }
     }
+  }
+  if (bestProp && bestPropDistance < bestDistance) {
+    damageDestructibleProp(bestProp);
+    spawnTracer(playerShotStart, bestProp.position, playerTracerMat, 0.018, 0.09);
+    return;
   }
   if (bossActive && boss.enabled) {
     const weakPos = bossCoreGlow.getPosition();
@@ -832,6 +908,63 @@ function shoot() {
     message.textContent = 'DISPARO';
   }
 }
+function interactWithCivilian() {
+  if (!active || railMoving || waitingForRoute || bossBriefingOpen || inCover) return;
+  const from = camera.getPosition();
+  const forward = camera.forward.clone();
+  let nearest: Target | null = null;
+  let nearestDistance = Infinity;
+  for (const target of targets) {
+    if (!target.civilian || !target.alive || !target.entity.enabled || rescuedCivilians.has(target)) continue;
+    const to = target.torso.getPosition().clone().sub(from);
+    const distance = to.length();
+    if (to.normalize().dot(forward) > 0.972 && distance < nearestDistance) {
+      nearest = target;
+      nearestDistance = distance;
+    }
+  }
+  if (!nearest) {
+    message.textContent = 'MIRE NO MÉDICO E PRESSIONE E PARA INTERAGIR';
+    return;
+  }
+  rescuedCivilians.add(nearest);
+  const previousLives = lives;
+  lives = Math.min(5, lives + 1);
+  const gained = lives - previousLives;
+  score += gained ? 100 : 250;
+  coins += 2;
+  message.textContent = gained
+    ? 'KIT MÉDICO RECEBIDO: +1 VIDA · +2 MOEDAS'
+    : 'SUPRIMENTOS RECEBIDOS: +250 PONTOS · +2 MOEDAS';
+  updateHud();
+}
+function damageDestructibleProp(prop: DestructibleProp) {
+  if (!prop.entity.enabled) return;
+  prop.health--;
+  if (prop.health > 0) {
+    message.textContent = 'CONTÊINER DANIFICADO — MAIS UM DISPARO!';
+    return;
+  }
+  const dropPosition = prop.position.clone();
+  prop.entity.enabled = false;
+  prop.entity.destroy();
+  const points = 100 + Math.floor(Math.random() * 201);
+  const foundCoins = 1 + Math.floor(Math.random() * 3);
+  score += points;
+  coins += foundCoins;
+  const foundHealth = Math.random() < 0.24 && lives < 5;
+  if (foundHealth) lives = Math.min(5, lives + 1);
+  const token = new pc.Entity(foundHealth ? 'Hidden medical supply' : 'Hidden coin cache');
+  token.addComponent('render', { type: foundHealth ? 'box' : 'cylinder', material: foundHealth ? medicWhite : propAccent });
+  token.setPosition(dropPosition.x, dropPosition.y + 0.55, dropPosition.z);
+  token.setLocalScale(foundHealth ? new pc.Vec3(0.24, 0.18, 0.16) : new pc.Vec3(0.16, 0.045, 0.16));
+  app.root.addChild(token);
+  combatEffects.push({ entity: token, life: 1.1 });
+  message.textContent = foundHealth
+    ? `EASTER EGG: CURA +1 VIDA · +${points} PONTOS · +${foundCoins} MOEDAS`
+    : `SUPRIMENTOS OCULTOS: +${points} PONTOS · +${foundCoins} MOEDAS`;
+  updateHud();
+}
 canvas.addEventListener('mousedown', (event) => {
   if (event.button !== 0) return;
   if (active && document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
@@ -849,6 +982,7 @@ window.addEventListener('keydown', (event) => {
     if (coverMode === 'hold') beginCoverHold('keyboard'); else if (!event.repeat) toggleCover();
   }
   if (event.code === 'KeyR') reload();
+  if (event.code === 'KeyE' && !event.repeat) interactWithCivilian();
 });
 window.addEventListener('keyup', (event) => {
   if (event.code === 'Space' && coverMode === 'hold') { event.preventDefault(); endCoverHold('keyboard'); }
@@ -988,7 +1122,7 @@ app.on('update', (dt: number) => {
           target.entity.enabled = true;
           target.spawnTime = performance.now() / 1000;
           target.spawnElapsed = 0;
-          message.textContent = target.civilian ? 'CIVIL NA ÁREA — CUIDADO COM O DISPARO' : 'REFORÇOS INIMIGOS AVANÇANDO!';
+          message.textContent = target.civilian ? 'MÉDICO NA ÁREA — MIRE NELE E PRESSIONE E PARA RECEBER SUPRIMENTOS' : 'REFORÇOS INIMIGOS AVANÇANDO!';
         }
       } else {
         target.spawnElapsed += dt;
@@ -997,6 +1131,11 @@ app.on('update', (dt: number) => {
         target.entity.setPosition(new pc.Vec3().lerp(target.spawnFrom, target.spawnTo, easedSpawn));
         if (progress >= 1) target.spawning = false;
       }
+    }
+    if (target.civilian && target.alive && target.entity.enabled && !target.spawning && active && !railMoving && !waitingForRoute) {
+      const wave = Math.sin(performance.now() / 210) * 13;
+      target.rightShoulder.setLocalEulerAngles(-22 + wave, 0, -10);
+      target.rightElbow.setLocalEulerAngles(-38 + wave * 0.35, 0, 0);
     }
     if (target.alive && target.entity.enabled && !target.civilian && !target.spawning && active && !railMoving && !waitingForRoute) {
       const ai = aiStates.get(target);
