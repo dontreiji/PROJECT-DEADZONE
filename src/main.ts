@@ -1842,7 +1842,7 @@ runMenuButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneA
  runAgainButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
 runShopButton.addEventListener('click',()=>{runEndPanel.style.display='none';openShop();});
 nextStageButton.addEventListener('click',beginNextStage);
-stageMenuButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');const next=nextStageNumber(Number(localStorage.getItem('deadzoneStage')||'1'));localStorage.setItem('deadzoneStage',String(next));firstBossStage=next;localStorage.setItem('deadzoneFirstBossStage',String(next));scheduleCloudSave();window.location.reload();});
+stageMenuButton.addEventListener('click',async()=>{sessionStorage.removeItem('deadzoneAutoNextStage');const next=nextStageNumber(Number(localStorage.getItem('deadzoneStage')||'1'));localStorage.setItem('deadzoneStage',String(next));firstBossStage=next;localStorage.setItem('deadzoneFirstBossStage',String(next));if(cloudSignedIn){try{await saveCloudProgress(localProgressSnapshot());}catch{}}window.location.reload();});
 bossFirstChoice.addEventListener('change',()=>setFirstBossChoice(bossFirstChoice.value));
 confirmBossChoice.addEventListener('click',()=>{setFirstBossChoice(bossFirstChoice.value);message.textContent='PRIMEIRO CHEFÃO DEFINIDO: '+(firstBossChoice==='cerberus'?'CERBERUS':'TITAN-01');});
 achievementButton.addEventListener('click',()=>{renderAchievements();achievementPanel.style.display='grid';});
