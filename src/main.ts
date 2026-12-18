@@ -1,6 +1,6 @@
-import * as pc from 'playcanvas';
+import * as pc from 'playcaevas';
 
-const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
+coest caevas = document.querySelector<HTMLCanvasElement>('#game')!;
 const stats = document.querySelector<HTMLDivElement>('#stats')!;
 const message = document.querySelector<HTMLDivElement>('#message')!;
 const intro = document.querySelector<HTMLDivElement>('#intro')!;
@@ -50,8 +50,8 @@ const app = new pc.Application(canvas, {
 });
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
-app.scene.ambientLight = new pc.Color(0.72, 0.74, 0.76);
-app.scene.exposure = 1.28;
+app.scene.ambientLight = new pc.Color(0.84, 0.86, 0.88);
+app.scene.exposure = 1.42;
 app.start();
 
 // Three-point lighting: neutral key, cool fill and a broad forward wash.
@@ -304,10 +304,10 @@ function applyRandomEnvironment(){
  }
  if(idx===6){add('Club DJ stage',0,.45,-19,4.5,.9,1.2,base);add('Club subwoofer left',-4,1.2,-18,1.2,2.4,.8,detail);add('Club subwoofer right',4,1.2,-18,1.2,2.4,.8,detail);for(const z of [-5,-9,-13,-17]){add('Neon magenta beam',-4.8,3,z,.08,.08,3,glow);add('Neon cyan beam',4.8,3,z,.08,.08,3,detail);}add('Disco sphere',0,3.4,-8,.8,.8,.8,glow,'sphere');}
  // Keep every biome legible while preserving its own color identity.
- app.scene.ambientLight=idx===3?new pc.Color(.72,.59,.43):idx===6?new pc.Color(.4,.34,.56):idx===2?new pc.Color(.53,.66,.76):idx===1?new pc.Color(.66,.6,.52):new pc.Color(.62,.66,.7);
+ app.scene.ambientLight=idx===3?new pc.Color(.82,.72,.59):idx===6?new pc.Color(.66,.6,.74):idx===2?new pc.Color(.74,.82,.9):idx===1?new pc.Color(.8,.76,.69):new pc.Color(.82,.85,.88);
  stageWash.light!.color=idx===3?new pc.Color(1,.68,.38):idx===6?new pc.Color(.58,.36,1):idx===2?new pc.Color(.25,.8,1):idx===1?new pc.Color(1,.78,.5):new pc.Color(.68,.82,1);
- stageWash.light!.intensity=idx===6?1.7:1.35;
- camera.camera!.clearColor=idx===3?new pc.Color(.32,.22,.14):idx===6?new pc.Color(.075,.045,.12):idx===2?new pc.Color(.035,.1,.15):new pc.Color(.07,.085,.1);
+ stageWash.light!.intensity=idx===6?2.6:2.35;
+ camera.camera!.clearColor=idx===3?new pc.Color(.48,.36,.24):idx===6?new pc.Color(.14,.1,.2):idx===2?new pc.Color(.1,.19,.25):new pc.Color(.16,.18,.2);
  // Emissive trim makes signage, lamps and environmental accents read at a glance.
  glow.emissive=new pc.Color(glow.diffuse.r*.9,glow.diffuse.g*.9,glow.diffuse.b*.9);glow.update();
  detail.emissive=new pc.Color(detail.diffuse.r*.08,detail.diffuse.g*.08,detail.diffuse.b*.08);detail.update();
@@ -384,6 +384,7 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
   const root = new pc.Entity(civilian ? 'Civilian' : elite ? 'Elite hostile' : 'Hostile');
   root.setPosition(x, y, z); app.root.addChild(root);
   const uniform = civilian ? medicWhite : archetype==='swarm' ? green : archetype==='scout' ? material(new pc.Color(.12,.48,.62),.2,.6) : elite ? gold : red;
+   if(!civilian){uniform.emissive=archetype==='swarm'?new pc.Color(.08,.22,.04):archetype==='scout'?new pc.Color(.015,.12,.18):elite?new pc.Color(.16,.095,.015):new pc.Color(.12,.018,.018);uniform.update();}
   if(archetype==='swarm')root.setLocalScale(.48,.48,.48);else if(archetype==='scout')root.setLocalScale(.88,1.04,.88);else if(archetype==='brute')root.setLocalScale(1.18,1.12,1.12);
   const torso = new pc.Entity('Torso');
   torso.addComponent('render', { type: 'capsule', material: uniform });
