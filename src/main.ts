@@ -832,14 +832,14 @@ async function showBossBriefing() {
 
 function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
  if(!bossActive||!boss.enabled||bossPhase!=='vulnerable')return false;
- const shotDamage=consumeElementalBonus(currentBossKind,baseDamage)*bossDamage;
  if(currentBossKind!=='titan'){
   const activeHeads=currentBossKind==='hydra'?hydraHeadGroups:cerberusHeadGroups;
   let chosen:typeof cerberusHeadGroups[number]|null=null,nearest=Infinity;
   for(const head of activeHeads){if(!head.root.enabled)continue;const d=raySphereEntry(origin,direction,head.mouth.getPosition(),.18);if(d!==null&&d<nearest){nearest=d;chosen=head;}}
   if(!chosen)return false;
+  const shotDamage=consumeElementalBonus(currentBossKind,baseDamage)*bossDamage;
   chosen.hp=Math.max(0,chosen.hp-shotDamage);bossHP=Math.max(0,bossHP-shotDamage);
-  if(chosen.hp===0){chosen.root.enabled=false;spawnMuzzleFlash(chosen.root.getPosition());message.textContent='CABEÇA '+(chosen.index+1)+' DO CERBERUS DESTRUÍDA!';}
+  if(chosen.hp===0){chosen.root.enabled=false;spawnMuzzleFlash(chosen.root.getPosition());message.textContent='CABEÇA '+(chosen.index+1)+' DO '+(currentBossKind==='hydra'?'HYDRA':'CERBERUS')+' DESTRUÍDA!';}
   if(currentBossKind==='cerberus'&&cerberusForm===1&&chosen.hp===0){beginCerberusEnrage();return true;}
   if(bossHP<=0){bossActive=false;boss.enabled=false;active=false;bossHud.style.display='none';bossMusicMode=false;score+=2500;registerBossDefeat(currentBossKind);awardRunGold();message.textContent=(currentBossKind==='hydra'?'HYDRA':'CERBERUS')+' DERROTADO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: '+score;showStageClear();return true;}
   const headMax=currentBossKind==='hydra'?10:(cerberusForm===1?3:12);
@@ -853,6 +853,7 @@ function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
   let chosen:typeof bossArmorPlates[number]|null=null,nearest=Infinity;
   for(const plate of remaining){const distance=raySphereEntry(origin,direction,plate.entity.getPosition(),plate.radius);if(distance!==null&&distance<nearest){nearest=distance;chosen=plate;}}
   if(!chosen)return false;
+  const shotDamage=consumeElementalBonus(currentBossKind,baseDamage)*bossDamage;
   chosen.hp=Math.max(0,chosen.hp-shotDamage);
   if(chosen.hp===0){chosen.entity.enabled=false;spawnMuzzleFlash(chosen.entity.getPosition());message.textContent='BLINDAGEM DESTRUÍDA: '+chosen.label.toUpperCase()+' — PLACA DESTACADA!';}
   else{if(chosen.entity.render)chosen.entity.render.material=bossArmorDamaged;message.textContent='BLINDAGEM TRINCADA: '+chosen.label.toUpperCase()+' — '+chosen.hp+'/'+chosen.maxHp;}
@@ -861,6 +862,7 @@ function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
  if(!bossCoreGlow.enabled)return false;
  const coreDistance=raySphereEntry(origin,direction,bossCoreGlow.getPosition(),.31);
  if(coreDistance===null)return false;
+ const shotDamage=consumeElementalBonus(currentBossKind,baseDamage)*bossDamage;
  bossHP=applyBossDamage(bossHP,shotDamage,bossPhase);
  bossHealthFill.style.width=(Math.max(0,bossHP/14)*100)+'%';
  bossHealthText.textContent=bossHP+' / 14';
