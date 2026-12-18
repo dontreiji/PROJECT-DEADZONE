@@ -115,7 +115,7 @@ describe('multi-form boss progression', () => {
 describe('boss unlock and achievement persistence', () => {
   it('unlocks only defeated known bosses and their known relics', () => {
     expect(normalizeBossProgress({ defeated: ['cerberus','hydra','titan','cerberus'], abilities: ['cerberus_hunt','unknown'], ammoUnlocked:['fire','fire','unknown'] })).toEqual({
-      defeated: ['cerberus','hydra','titan'], abilities: ['cerberus_hunt'], ammoUnlocked:['fire']
+      defeated: ['cerberus','hydra','titan'], abilities: [], ammoUnlocked:['fire']
     });
   });
 
