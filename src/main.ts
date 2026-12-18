@@ -847,7 +847,6 @@ function shoot() {
   }
   if (bestProp && bestPropDistance < bestDistance) {
     damageDestructibleProp(bestProp);
-    spawnTracer(playerShotStart, bestProp.position, playerTracerMat, 0.018, 0.09);
     return;
   }
   if (bossActive && boss.enabled) {
@@ -959,6 +958,18 @@ function damageDestructibleProp(prop: DestructibleProp) {
   token.setPosition(dropPosition.x, dropPosition.y + 0.55, dropPosition.z);
   token.setLocalScale(foundHealth ? new pc.Vec3(0.24, 0.18, 0.16) : new pc.Vec3(0.16, 0.045, 0.16));
   app.root.addChild(token);
+  if (foundHealth) {
+    const cross = new pc.Entity('Medical cross on hidden supply');
+    cross.addComponent('render', { type: 'box', material: medicRed });
+    cross.setLocalScale(0.055, 0.16, 0.18);
+    cross.setLocalPosition(0, 0, 0.1);
+    token.addChild(cross);
+    const crossBar = new pc.Entity('Medical cross bar');
+    crossBar.addComponent('render', { type: 'box', material: medicRed });
+    crossBar.setLocalScale(0.15, 0.055, 0.18);
+    crossBar.setLocalPosition(0, 0, 0.1);
+    token.addChild(crossBar);
+  }
   combatEffects.push({ entity: token, life: 1.1 });
   message.textContent = foundHealth
     ? `EASTER EGG: CURA +1 VIDA · +${points} PONTOS · +${foundCoins} MOEDAS`
