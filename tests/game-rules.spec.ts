@@ -114,14 +114,14 @@ describe('multi-form boss progression', () => {
 
 describe('boss unlock and achievement persistence', () => {
   it('unlocks only defeated known bosses and their known relics', () => {
-    expect(normalizeBossProgress({ defeated: ['cerberus','hydra','titan','cerberus'], abilities: ['cerberus_hunt','unknown'] })).toEqual({
-      defeated: ['cerberus','titan'], abilities: ['cerberus_hunt']
+    expect(normalizeBossProgress({ defeated: ['cerberus','hydra','titan','cerberus'], abilities: ['cerberus_hunt','unknown'], ammoUnlocked:['fire','fire','unknown'] })).toEqual({
+      defeated: ['cerberus','hydra','titan'], abilities: ['cerberus_hunt'], ammoUnlocked:['fire']
     });
   });
 
   it('uses the chosen unlocked boss first and alternates on the next stage', () => {
     expect(bossForStage(1,'titan',['titan','cerberus'])).toBe('titan');
-    expect(bossForStage(2,'titan',['titan','cerberus'])).toBe('cerberus');
+    expect(bossForStage(2,'titan',['titan','cerberus','hydra'])).toBe('hydra');
     expect(bossForStage(2,'titan',['titan','cerberus'],2)).toBe('titan');
     expect(bossForStage(3,'titan',['titan','cerberus','hydra'],2)).toBe('hydra');
     expect(bossForStage(4,'titan',['titan','cerberus','hydra'],2)).toBe('cerberus');
@@ -129,8 +129,8 @@ describe('boss unlock and achievement persistence', () => {
   });
 
   it('filters duplicate and unknown achievement identifiers', () => {
-    expect(normalizeAchievements({ unlocked:['first_blood','first_blood','fake','titan_slayer'] })).toEqual({
-      unlocked:['first_blood','titan_slayer']
+    expect(normalizeAchievements({ unlocked:['first_blood','first_blood','fake','titan_slayer','hydra_slayer'] })).toEqual({
+      unlocked:['first_blood','titan_slayer','hydra_slayer']
     });
   });
 });
