@@ -21,6 +21,9 @@ const musicVolume = document.querySelector<HTMLInputElement>('#musicVolume')!;
 const bossBriefing = document.querySelector<HTMLDivElement>('#bossBriefing')!;
 const acceptBossBriefing = document.querySelector<HTMLButtonElement>('#acceptBossBriefing')!;
 const bossWarningOverlay = document.querySelector<HTMLDivElement>('#bossWarningOverlay')!;
+const bossHud = document.querySelector<HTMLDivElement>('#bossHud')!;
+const bossHealthFill = document.querySelector<HTMLDivElement>('#bossHealthFill')!;
+const bossHealthText = document.querySelector<HTMLSpanElement>('#bossHealthText')!;
 
 const app = new pc.Application(canvas, {
   mouse: new pc.Mouse(canvas),
@@ -88,15 +91,18 @@ function box(name: string, position: pc.Vec3, scale: pc.Vec3, mat: pc.StandardMa
   e.setPosition(position); e.setLocalScale(scale); app.root.addChild(e); return e;
 }
 
-// Industrial corridor blockout
-box('Floor', new pc.Vec3(0, -0.18, -5), new pc.Vec3(9, 0.35, 24), concrete);
-box('Ceiling', new pc.Vec3(0, 4.1, -5), new pc.Vec3(9, 0.25, 24), wallMat);
-box('Left wall', new pc.Vec3(-4.55, 2, -5), new pc.Vec3(0.3, 4.2, 24), wallMat);
-box('Right wall', new pc.Vec3(4.55, 2, -5), new pc.Vec3(0.3, 4.2, 24), wallMat);
-for (let z = 3; z >= -15; z -= 4) {
-  box('Ceiling beam', new pc.Vec3(0, 3.85, z), new pc.Vec3(8.8, 0.22, 0.28), concrete);
-  box('Warning light', new pc.Vec3(0, 3.55, z - 0.2), new pc.Vec3(0.8, 0.08, 0.08), gold);
+// Open industrial combat space with broken perimeter walls, machinery and a single distant gantry.
+box('Main arena floor', new pc.Vec3(0, -0.18, -5), new pc.Vec3(12, 0.35, 27), concrete);
+for (const z of [1.2, -6.8, -15.8]) {
+  box('Left broken perimeter wall', new pc.Vec3(-6.1, 1.55, z), new pc.Vec3(0.35, 3.1, 5.2), wallMat);
+  box('Right broken perimeter wall', new pc.Vec3(6.1, 1.35, z - 1.1), new pc.Vec3(0.35, 2.7, 4.2), wallMat);
 }
+box('Left industrial machinery block', new pc.Vec3(-4.65, 1.1, -4.8), new pc.Vec3(1.5, 2.2, 3.4), wallMat);
+box('Right loading platform', new pc.Vec3(4.7, 0.48, -10.8), new pc.Vec3(1.9, 0.95, 4.2), coverMat);
+box('Far gantry left', new pc.Vec3(-2.7, 3.8, -8.9), new pc.Vec3(0.35, 0.3, 3.8), concrete);
+box('Far gantry right', new pc.Vec3(2.7, 3.8, -8.9), new pc.Vec3(0.35, 0.3, 3.8), concrete);
+box('Far gantry crossbeam', new pc.Vec3(0, 3.8, -8.9), new pc.Vec3(5.7, 0.3, 0.35), concrete);
+for (const z of [2.5, -5.2, -12.5, -18.2]) box('Industrial warning light', new pc.Vec3(0, 3.35, z), new pc.Vec3(0.8, 0.08, 0.08), gold);
 // Waist-high reinforced barricade: the player can lower behind it for cover.
 box('Cover barricade', new pc.Vec3(0, 0.48, 4.55), new pc.Vec3(5.8, 0.96, 0.72), coverMat);
 box('Cover left brace', new pc.Vec3(-2.55, 0.5, 4.5), new pc.Vec3(0.28, 1.05, 0.9), gold);
@@ -109,6 +115,8 @@ box('Reinforcement cover left A', new pc.Vec3(-3.35, 0.78, -11.1), new pc.Vec3(1
 box('Reinforcement cover right A', new pc.Vec3(3.35, 0.78, -12.9), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
 box('Reinforcement cover left B', new pc.Vec3(-3.35, 0.78, -16.1), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
 box('Reinforcement cover right B', new pc.Vec3(3.35, 0.78, -17.2), new pc.Vec3(1.25, 1.55, 0.72), coverMat);
+// Lateral cover pockets: the player shifts into the chosen flank when taking cover.
+for (const [x,z,angle] of [[-1.95,1.55,-18],[1.95,-5.9,18],[-1.95,-11.8,-18],[1.95,-18.1,18]] as [number,number,number][]) { const side = box('Angled lateral cover',new pc.Vec3(x,0.88,z),new pc.Vec3(0.28,1.75,1.35),coverMat); side.setEulerAngles(0,angle,0); }
 makeDestructibleProp(-3.15, -3.0);
 makeDestructibleProp(3.15, -6.1, true);
 makeDestructibleProp(-3.15, -8.8, true);
@@ -241,7 +249,7 @@ makeRoutePlaque('long', 1.55, gold, 3);
 
 // Combat AI state: enemies alternate between leaving cover, telegraphing, firing,
 // retreating and shifting to a new lane. The player remains on rails.
-type AIState = { phase: 'advance' | 'aim' | 'lock' | 'suppression' | 'fire' | 'retreat' | 'reposition'; timer: number; origin: pc.Vec3; destination: pc.Vec3; attackCooldown: number; };
+type AIState = { phase: 'advance' | 'aim' | 'lock' | 'suppression' | 'throw' | 'fire' | 'retreat' | 'reposition'; timer: number; origin: pc.Vec3; destination: pc.Vec3; attackCooldown: number; };
 const aiStates = new Map<Target, AIState>();
 const lockWarnings = new Map<Target, HTMLDivElement>();
 function showLockWarning(target: Target) {
@@ -304,6 +312,29 @@ function spawnEnemyTracer(start: pc.Vec3, end: pc.Vec3, width: number) {
   if (distance < 0.01) return;
   const shortEnd = start.clone().add(delta.normalize().mulScalar(Math.min(distance, 1.65)));
   spawnTracer(start, shortEnd, enemyTracerMat, width, 0.065);
+}
+type ThrownProjectile = { entity: pc.Entity; start: pc.Vec3; end: pc.Vec3; progress: number; duration: number; kind: 'knife' | 'missile'; };
+const thrownProjectiles: ThrownProjectile[] = [];
+const knifeMat = material(new pc.Color(0.68,0.76,0.8),0.78,0.95), missileMat = material(new pc.Color(0.82,0.22,0.08),0.55,0.8);
+function spawnThrownProjectile(target: Target, kind: 'knife' | 'missile') {
+  const root = new pc.Entity(kind === 'knife' ? 'Incoming thrown knife' : 'Incoming guided missile');
+  const body = new pc.Entity(kind === 'knife' ? 'Knife blade' : 'Missile body');
+  body.addComponent('render',{type:kind === 'knife' ? 'box' : 'cylinder',material:kind === 'knife' ? knifeMat : missileMat});
+  body.setLocalScale(kind === 'knife' ? new pc.Vec3(0.075,0.055,0.72) : new pc.Vec3(0.17,0.52,0.17));
+  if (kind === 'missile') body.setLocalEulerAngles(90,0,0); root.addChild(body);
+  if (kind === 'knife') { const grip=new pc.Entity('Knife grip'); grip.addComponent('render',{type:'box',material:propWood}); grip.setLocalScale(0.09,0.075,0.2); grip.setLocalPosition(0,0,-0.42); root.addChild(grip); }
+  else { const fin=new pc.Entity('Missile fin'); fin.addComponent('render',{type:'box',material:gold}); fin.setLocalScale(0.32,0.05,0.2); root.addChild(fin); }
+  const start=target.torso.getPosition().clone().add(new pc.Vec3(0,0.2,0.28));
+  const end=camera.getPosition().clone().add(new pc.Vec3((Math.random()-0.5)*0.7,(Math.random()-0.5)*0.48,0.25));
+  root.setPosition(start); root.lookAt(end); app.root.addChild(root);
+  thrownProjectiles.push({entity:root,start,end,progress:0,duration:kind==='knife'?1.35:1.85,kind});
+  message.textContent=kind==='knife'?'FACA ARREMESSADA! ATIRE NELA PARA DEFLETIR!':'MÍSSIL INCOMING! ATIRE PARA DESTRUIR!';
+}
+function deflectThrownProjectile(direction: pc.Vec3, origin: pc.Vec3) {
+  let chosen: ThrownProjectile | null=null, distance=Infinity;
+  for (const p of thrownProjectiles) { const v=p.entity.getPosition().clone().sub(origin); const d=v.length(); if(v.normalize().dot(direction)>0.94 && d<distance){chosen=p;distance=d;} }
+  if(!chosen)return false; chosen.entity.destroy(); thrownProjectiles.splice(thrownProjectiles.indexOf(chosen),1);
+  score += chosen.kind==='missile'?250:150; message.textContent=chosen.kind==='missile'?'MÍSSIL DESTRUÍDO NO AR! +250':'FACA DEFLETIDA! +150'; updateHud(); return true;
 }
 function spawnMuzzleFlash(position: pc.Vec3) {
   const flash = new pc.Entity('Muzzle flash');
@@ -388,6 +419,7 @@ async function showBossBriefing() {
 function startBoss() {
   if (bossActive) return;
   bossMusicMode = false; bossActive = true; boss.enabled = true; bossHP = 14;
+  bossHud.style.display='block'; bossHealthFill.style.width='100%'; bossHealthText.textContent='14 / 14';
   boss.setPosition(0, 0, -16);
   bossPhase = 'idle'; bossPhaseTime = 0; bossAttackClock = 1.6;
   bossClock = 0; bossAttackPhase = 0;
@@ -662,7 +694,8 @@ syncMusicButton();
 let lives = 3, coins = 0, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
 let reloading = false;
 let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6;
-let waitingForRoute = false, railCurveX = 0;
+let waitingForRoute = false, railCurveX = 0, railCurveY = 0, railPitch = 0;
+let coverLane: -1 | 1 = 1, medicRewardProcessed = false, reloadCalloutAt = 0;
 let selectedRoute: 'short' | 'long' = 'short';
 let longRouteRewardPending = false;
 let reloadMode: 'manual' | 'auto' = (localStorage.getItem('deadzoneReloadMode') as 'manual' | 'auto') || 'manual';
@@ -707,7 +740,10 @@ function renderAmmoRack(eject = false) {
 }
 function updateHud() {
   renderAmmoRack();
-  stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7${bossActive ? `<br>TITAN-01: ${bossHP}/14` : ''}<br>PONTUAÇÃO: ${score}<br>MOEDAS: ${coins}<br>MUNIÇÃO: ${ammo} / ∞`;
+  stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7<br>PONTUAÇÃO: ${score}<br>MOEDAS: ${coins}<br>MUNIÇÃO: ${ammo} / ∞`;
+  bossHud.style.display = bossActive ? 'block' : 'none';
+  bossHealthFill.style.width = `${Math.max(0, bossHP / 14) * 100}%`;
+  bossHealthText.textContent = `${bossHP} / 14`;
   coverButton.textContent = coverMode === 'hold'
     ? (inCover ? 'SEGURE PARA SAIR DO COVER' : 'SOLTE PARA ENTRAR NO COVER')
     : (inCover ? 'SAIR DO COVER [ESPAÇO]' : 'ENTRAR EM COVER [ESPAÇO]');
@@ -715,7 +751,8 @@ function updateHud() {
 function setCoverState(covered: boolean) {
   if (!active || bossBriefingOpen || railMoving || inCover === covered) return;
   inCover = covered;
-  camera.setPosition(0, inCover ? 0.95 : 1.65, camera.getPosition().z);
+  if (covered) coverLane = yaw < 0 ? -1 : 1;
+  camera.setPosition(inCover ? coverLane * 1.42 : 0, inCover ? 1.08 : 1.65, camera.getPosition().z);
   if (inCover && reloadMode === 'auto' && ammo < 12) reload();
   message.textContent = inCover ? 'EM COBERTURA' : 'ELIMINE AS AMEAÇAS';
   updateHud();
@@ -736,6 +773,12 @@ function endCoverHold(source?: 'keyboard' | 'pointer') {
   coverHoldSource = null;
   if (!railMoving && active && coverMode === 'hold') setCoverState(true);
 }
+function speakReloadCallout() {
+  const now = performance.now(); if (now - reloadCalloutAt < 850 || !('speechSynthesis' in window)) return;
+  reloadCalloutAt = now; window.speechSynthesis.cancel();
+  const call = new SpeechSynthesisUtterance('Reload!'); call.lang = 'en-US'; call.rate = 1.02; call.pitch = 0.78; call.volume = 0.9;
+  window.speechSynthesis.speak(call);
+}
 function reload() {
   if (!active || reloading || ammo === 12) return;
   reloading = true; message.textContent = 'RECARREGANDO...';
@@ -754,25 +797,26 @@ function chooseRoute(route: 'short' | 'long') {
   if (route === 'long') {
     railToZ = -6.6;
     railDuration = 7.0;
-    railCurveX = 2.0;
+    railCurveX = 2.8; railCurveY = 0.72; railPitch = -5.5;
     longRouteRewardPending = true;
     message.textContent = 'ROTA LONGA — EXPLORAÇÃO E RECOMPENSA EXTRA';
   } else {
     railToZ = -6.6;
     railDuration = 3.8;
-    railCurveX = 0;
+    railCurveX = -1.25; railCurveY = -0.48; railPitch = 4.0;
     longRouteRewardPending = false;
     message.textContent = 'ROTA CURTA — AVANÇO RÁPIDO';
   }
 }
 function shoot() {
   if (bossBriefingOpen || !active || (inCover && !waitingForRoute) || reloading) return;
-  if (ammo <= 0) { message.textContent = 'SEM MUNIÇÃO — PRESSIONE R'; return; }
+  if (ammo <= 0) { message.textContent = 'RELOAD! — PENTE VAZIO'; speakReloadCallout(); return; }
   ammo--; updateHud(); renderAmmoRack(true); playPlayerShotFeedback();
   const from = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.nearClip);
   const to = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.farClip);
   const direction = to.sub(from).normalize();
   const playerShotStart = camera.getPosition().clone().add(direction.clone().mulScalar(0.42));
+  if (deflectThrownProjectile(direction, playerShotStart)) { spawnTracer(playerShotStart,playerShotStart.clone().add(direction.clone().mulScalar(1.5)),playerTracerMat,0.025,0.08); return; }
   let playerShotEnd = playerShotStart.clone().add(direction.clone().mulScalar(38));
   if (waitingForRoute) {
     let selected: 'short' | 'long' | null = null;
@@ -845,10 +889,10 @@ function shoot() {
       }
     }
   }
-  if (bestProp && bestPropDistance < bestDistance) {
-    damageDestructibleProp(bestProp);
-    return;
-  }
+  if (bestProp && bestPropDistance < bestDistance) { damageDestructibleProp(bestProp); return; }
+  let medic: Target | null=null, medicDist=Infinity;
+  for (const t of targets) { if(!t.civilian||!t.alive||!t.entity.enabled) continue; const v=t.torso.getPosition().clone().sub(playerShotStart); const d=v.length(); if(v.normalize().dot(direction)>0.968&&d<medicDist){medic=t;medicDist=d;} }
+  if(medic&&medicDist<bestDistance){ medic.alive=false; medic.deathTime=0; medic.deathVelocity=new pc.Vec3((Math.random()-0.5)*0.8,0.7,-0.2); medic.deathAngularVelocity=new pc.Vec3(0,0,90); medic.jointPose=medic.joints.map(()=> (Math.random()-0.5)*25); medic.jointVelocity=medic.joints.map(()=>0); lives=Math.max(0,lives-1); message.textContent='REFÉM ATINGIDO! KIT DE CURA PERDIDO · -1 VIDA'; if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;} updateHud(); return; }
   if (bossActive && boss.enabled) {
     const weakPos = bossCoreGlow.getPosition();
     const bodyPos = bossBody.getPosition();
@@ -858,13 +902,14 @@ function shoot() {
     const bodyAlign = bodyVec.normalize().dot(direction);
     if (weakAlign > 0.986 && bossPhase === 'vulnerable') {
       bossHP--;
+      bossHealthFill.style.width = `${Math.max(0,bossHP/14)*100}%`; bossHealthText.textContent = `${bossHP} / 14`;
       const hitScore = 350;
       score += hitScore;
       bossCoreGlow.setLocalScale(0.58, 0.58, 0.3);
       message.textContent = `NÚCLEO EXPOSTO ATINGIDO! TITAN-01: ${bossHP}/14 · +${hitScore}`;
       updateHud();
       if (bossHP <= 0) {
-        bossActive = false; boss.enabled = false; active = false;
+        bossActive = false; boss.enabled = false; active = false; bossHud.style.display = 'none';
         score += 2500;
         message.textContent = 'TITAN-01 DESTRUÍDO — OPERAÇÃO CONCLUÍDA · BÔNUS +2500 · PONTUAÇÃO: ' + score;
         document.exitPointerLock?.();
@@ -907,35 +952,18 @@ function shoot() {
     message.textContent = 'DISPARO';
   }
 }
-function interactWithCivilian() {
-  if (!active || railMoving || waitingForRoute || bossBriefingOpen || inCover) return;
-  const from = camera.getPosition();
-  const forward = camera.forward.clone();
-  let nearest: Target | null = null;
-  let nearestDistance = Infinity;
-  for (const target of targets) {
-    if (!target.civilian || !target.alive || !target.entity.enabled || rescuedCivilians.has(target)) continue;
-    const to = target.torso.getPosition().clone().sub(from);
-    const distance = to.length();
-    if (to.normalize().dot(forward) > 0.972 && distance < nearestDistance) {
-      nearest = target;
-      nearestDistance = distance;
-    }
-  }
-  if (!nearest) {
-    message.textContent = 'MIRE NO MÉDICO E PRESSIONE E PARA INTERAGIR';
-    return;
-  }
-  rescuedCivilians.add(nearest);
-  const previousLives = lives;
-  lives = Math.min(5, lives + 1);
-  const gained = lives - previousLives;
-  score += gained ? 100 : 250;
-  coins += 2;
-  message.textContent = gained
-    ? 'KIT MÉDICO RECEBIDO: +1 VIDA · +2 MOEDAS'
-    : 'SUPRIMENTOS RECEBIDOS: +250 PONTOS · +2 MOEDAS';
-  updateHud();
+function completeMedicRescue() {
+  if (medicRewardProcessed) return; medicRewardProcessed = true;
+  const medic = targets.find(t => t.civilian && t.group === 1);
+  if (!medic || !medic.alive || !medic.entity.enabled) { message.textContent='MÉDICO NÃO SOBREVIVEU — KIT DE CURA PERDIDO'; return; }
+  rescuedCivilians.add(medic); const before=lives; lives=Math.min(5,lives+1); const gained=lives-before;
+  if(!gained) score+=250;
+  const pack=new pc.Entity('Medic delivered healthpack'); pack.addComponent('render',{type:'box',material:medicWhite});
+  pack.setPosition(medic.entity.getPosition().clone().add(new pc.Vec3(0.25,0.75,0))); pack.setLocalScale(0.32,0.22,0.24); app.root.addChild(pack);
+  const cross=new pc.Entity('Healthpack red cross'); cross.addComponent('render',{type:'box',material:medicRed}); cross.setLocalScale(0.06,0.2,0.26); pack.addChild(cross);
+  const bar=new pc.Entity('Healthpack cross bar'); bar.addComponent('render',{type:'box',material:medicRed}); bar.setLocalScale(0.2,0.06,0.26); pack.addChild(bar);
+  combatEffects.push({entity:pack,life:1.8});
+  message.textContent=gained?'MÉDICO RESGATADO! HEALTHPACK RECEBIDO · +1 VIDA':'MÉDICO RESGATADO! VIDA CHEIA · +250 PONTOS'; updateHud();
 }
 function damageDestructibleProp(prop: DestructibleProp) {
   if (!prop.entity.enabled) return;
@@ -993,7 +1021,7 @@ window.addEventListener('keydown', (event) => {
     if (coverMode === 'hold') beginCoverHold('keyboard'); else if (!event.repeat) toggleCover();
   }
   if (event.code === 'KeyR') reload();
-  if (event.code === 'KeyE' && !event.repeat) interactWithCivilian();
+  
 });
 window.addEventListener('keyup', (event) => {
   if (event.code === 'Space' && coverMode === 'hold') { event.preventDefault(); endCoverHold('keyboard'); }
@@ -1080,6 +1108,7 @@ app.on('update', (dt: number) => {
       }
     }
   }
+  for (let i=thrownProjectiles.length-1;i>=0;i--) { const p=thrownProjectiles[i]; p.progress=Math.min(1,p.progress+dt/p.duration); const t=p.progress,e=t*t*(3-2*t); const pos=new pc.Vec3().lerp(p.start,p.end,e); pos.y+=Math.sin(t*Math.PI)*(p.kind==='knife'?0.32:0.55); p.entity.setPosition(pos); p.entity.lookAt(p.end); if(t>=1){p.entity.destroy();thrownProjectiles.splice(i,1);if(!inCover){lives=Math.max(0,lives-1);message.textContent=p.kind==='knife'?'FACA ATINGIU VOCÊ! -1 VIDA':'MÍSSIL ATINGIU VOCÊ! -1 VIDA';if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;}updateHud();}else message.textContent='PROJÉTIL BLOQUEADO PELA COBERTURA!';} }
   for (let i = combatEffects.length - 1; i >= 0; i--) {
     const effect = combatEffects[i];
     effect.life -= dt;
@@ -1091,11 +1120,13 @@ app.on('update', (dt: number) => {
   if (active && railMoving) {
     railProgress = Math.min(1, railProgress + dt / railDuration);
     const eased = railProgress * railProgress * (3 - 2 * railProgress);
-    camera.setPosition(Math.sin(eased * Math.PI) * railCurveX, inCover ? 0.95 : 1.65, railFromZ + (railToZ - railFromZ) * eased);
+    const wave=Math.sin(eased*Math.PI);
+    camera.setPosition(Math.sin(eased*Math.PI)*railCurveX,(inCover?1.08:1.65)+wave*railCurveY,railFromZ+(railToZ-railFromZ)*eased);
+    camera.setEulerAngles(pitch+wave*railPitch,yaw,0);
     if (railProgress >= 1) {
       railMoving = false;
-      railCurveX = 0;
-      camera.setPosition(0, inCover ? 0.95 : 1.65, railToZ);
+      railCurveX=0; railCurveY=0; railPitch=0;
+      camera.setPosition(0,inCover?1.08:1.65,railToZ); camera.setEulerAngles(pitch,yaw,0);
       currentGroup = 1;
       if (longRouteRewardPending) { score += 500; longRouteRewardPending = false; message.textContent = 'ROTA LONGA CONCLUÍDA — BÔNUS DE EXPLORAÇÃO +500'; }
       const reinforcements = targets.filter(t => t.group === 1);
@@ -1123,7 +1154,7 @@ app.on('update', (dt: number) => {
   }
   if (active && !railMoving && currentGroup === 1 && !bossActive && !bossBriefingShown &&
       targets.filter(t => t.group === 1 && !t.civilian).every(t => !t.alive)) {
-    showBossBriefing();
+    completeMedicRescue(); showBossBriefing();
   }
   for (const target of targets) {
     if (target.spawning && target.alive && currentGroup === 1 && !railMoving) {
@@ -1133,7 +1164,7 @@ app.on('update', (dt: number) => {
           target.entity.enabled = true;
           target.spawnTime = performance.now() / 1000;
           target.spawnElapsed = 0;
-          message.textContent = target.civilian ? 'MÉDICO NA ÁREA — MIRE NELE E PRESSIONE E PARA RECEBER SUPRIMENTOS' : 'REFORÇOS INIMIGOS AVANÇANDO!';
+          message.textContent = target.civilian ? 'PROTEJA O MÉDICO! ELE ENTREGARÁ UM HEALTHPACK SE SOBREVIVER AO SEGMENTO' : 'REFORÇOS INIMIGOS AVANÇANDO!';
         }
       } else {
         target.spawnElapsed += dt;
@@ -1163,7 +1194,8 @@ app.on('update', (dt: number) => {
           if (ai.timer > (target.elite ? 1.25 : 0.9)) {
             ai.timer = 0;
             target.rightElbow.setLocalEulerAngles(-12, 0, 0);
-            if (Math.random() < 0.46) {
+            if (Math.random() < (target.elite ? 0.28 : 0.13)) ai.phase = 'throw';
+            else if (Math.random() < 0.46) {
               // Suppression fire: tracer passes close to the player, but cannot deal damage.
               ai.phase = 'suppression';
             } else {
@@ -1194,6 +1226,8 @@ app.on('update', (dt: number) => {
             }
             ai.phase = 'fire'; ai.timer = 0;
           }
+        } else if (ai.phase === 'throw') {
+          if (ai.timer >= 0.28) { spawnThrownProjectile(target, target.elite && Math.random()<0.68 ? 'missile' : 'knife'); ai.phase='fire'; ai.timer=0; }
         } else if (ai.phase === 'suppression') {
           if (ai.timer >= 0.2) {
             const muzzle = target.weapon.getPosition().clone().add(new pc.Vec3(0, 0, 0.42));
