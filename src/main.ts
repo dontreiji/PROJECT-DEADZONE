@@ -740,12 +740,17 @@ function shoot() {
       playerShotEnd = target.torso.getPosition().clone();
     }
   }
-  if (bossActive && boss.enabled) {
-    const candidate = bossCoreGlow.getPosition().clone().sub(playerShotStart);
-    if (candidate.normalize().dot(direction) > 0.95) playerShotEnd = bossCoreGlow.getPosition().clone();
+  if (bossActive && boss.enabled && bossPhase === 'vulnerable' && bossCoreGlow.enabled) {
+    const bossPoint = bossCoreGlow.getPosition().clone();
+    const candidate = bossPoint.clone().sub(playerShotStart);
+    const bossDistance = candidate.length();
+    if (candidate.normalize().dot(direction) > 0.95 && bossDistance < nearestShotDistance) {
+      nearestShotDistance = bossDistance;
+      playerShotEnd = bossPoint;
+    }
   }
   spawnTracer(playerShotStart, playerShotEnd, playerTracerMat, 0.018, 0.09);
-  let best: Target | null = null, bestZone: 'head' | 'body' | null = null, bestError = Infinity;
+  let best: Target | null = null, bestZone: 'head' | 'body' | null = null, bestError = Infinity, bestDistance = Infinity;
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
     const headPos = target.head.getPosition();
@@ -754,8 +759,10 @@ function shoot() {
       const v = zone.pos.clone().sub(camera.getPosition());
       const distance = v.length();
       const alignment = v.normalize().dot(direction);
-      if (alignment > zone.threshold && (1 - alignment) < bestError) {
-        best = target; bestZone = zone.name; bestError = 1 - alignment;
+      // The first target intersected by the shot wins; angular precision is retained
+      // for scoring, but a farther target can no longer be hit through a nearer one.
+      if (alignment > zone.threshold && distance < bestDistance) {
+        best = target; bestZone = zone.name; bestError = 1 - alignment; bestDistance = distance;
       }
     }
   }
@@ -863,6 +870,8 @@ window.addEventListener('resize', () => app.resizeCanvas());
 
 // Articulated death animation: connected limbs swing and settle in a stylized ragdoll fall.
 app.on('update', (dt: number) => {
+  // Avoid large physics/animation jumps after a tab is suspended or a frame stalls.
+  dt = Math.min(dt, 0.05);
   updateProceduralMusic(dt);
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
