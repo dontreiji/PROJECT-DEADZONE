@@ -14,7 +14,12 @@
     #crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:24px;height:24px;border:1px solid #ffffffaa;border-radius:50%}
     #crosshair:after,#crosshair:before{content:"";position:absolute;background:#fff;width:2px;height:8px;left:10px;top:-5px}
     #crosshair:after{top:19px}
-    #message{position:absolute;left:50%;top:64%;transform:translateX(-50%);font-weight:bold;letter-spacing:2px;color:#ffcf78}
+    #message{position:absolute;left:50%;top:64%;transform:translateX(-50%);font-weight:bold;letter-spacing:2px;color:#ffcf78;text-align:center;max-width:90vw}
+    #bossHud{display:none;position:absolute;top:0;left:50%;transform:translateX(-50%);width:min(860px,82vw);padding:10px 18px 12px;background:linear-gradient(180deg,#170608ed,#08090ce8);border:2px solid #a92325;box-shadow:0 0 22px #d0000055;text-align:center;z-index:3}
+    #bossHudName{font-size:clamp(18px,3vw,28px);font-weight:1000;letter-spacing:5px;color:#ff5757;text-shadow:0 0 12px #f00}
+    #bossHudMeta{display:flex;justify-content:space-between;font-size:11px;letter-spacing:2px;color:#f2c7c7;margin:4px 0 6px}
+    #bossHealthTrack{height:18px;background:#280d10;border:1px solid #d65b5b;padding:2px;box-shadow:inset 0 0 8px #000}
+    #bossHealthFill{height:100%;width:100%;background:linear-gradient(90deg,#7b0508,#ff2424 65%,#ff8b62);box-shadow:0 0 12px #f22;transition:width .18s ease-out}
     #controls{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto;align-items:center}#musicToggle{padding:9px 12px;font-size:11px}#musicVolume{width:86px;accent-color:#e94b4b;pointer-events:auto}
     button{background:#18242c;color:#fff;border:1px solid #53636c;padding:12px 18px;font-weight:bold;letter-spacing:1px;cursor:pointer}
     button:hover{background:#293d48}
@@ -52,11 +57,14 @@
     @keyframes warningScreenFlash{0%,100%{opacity:1;background-color:#7c0000}50%{opacity:.18;background-color:#090000}}
     @keyframes warningTextFlash{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.94)}}
     #bossBriefing{position:absolute;inset:0;display:none;place-items:center;padding:14px;background:#03070bea;z-index:8;pointer-events:auto}
-    #bossBriefingPanel{width:min(900px,100%);padding:clamp(12px,2vw,22px);background:#082333;border:1px solid #4b9daf;box-shadow:0 0 34px #000b;color:#b7edf3;font-family:Arial,sans-serif;text-align:center}
-    .boss-blueprint-title{font-size:clamp(28px,5vw,46px);font-weight:900;letter-spacing:8px;color:#b8f5fb;text-shadow:0 0 12px #54bfd0;margin:0 0 8px}
-    .boss-blueprint-art{display:block;width:100%;max-height:62vh;object-fit:contain;background:#082333}
-    #acceptBossBriefing{margin-top:12px;background:#123e50;border:1px solid #79d8e6;color:#d8fbff;padding:12px 28px;font-size:13px;font-weight:900;letter-spacing:3px}
-    #acceptBossBriefing:hover{background:#1b596b}
+    #bossBriefingPanel{width:min(980px,100%);padding:clamp(12px,2vw,22px);background:linear-gradient(145deg,#17090b,#07090d 72%);border:2px solid #a82c31;box-shadow:0 0 34px #000b,0 0 25px #d0000033;color:#f2dada;font-family:Arial,sans-serif;text-align:center;position:relative}
+    #bossBriefingPanel:before{content:'BOSS WARNING';display:block;text-align:left;font-size:clamp(13px,2vw,19px);font-weight:1000;letter-spacing:6px;color:#ff343c;border-bottom:1px solid #8e262b;padding-bottom:8px;margin-bottom:10px;text-shadow:0 0 12px #f00}
+    .boss-dossier-meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:11px;letter-spacing:2px;color:#f3a6a6;margin:8px 0}
+    .boss-dossier-note{font-size:clamp(11px,1.5vw,14px);color:#f0d7d7;letter-spacing:1px;margin:8px auto;max-width:760px}
+    .boss-blueprint-title{font-size:clamp(28px,5vw,46px);font-weight:1000;letter-spacing:8px;color:#fff;text-shadow:0 0 12px #f33;margin:0 0 8px}
+    .boss-blueprint-art{display:block;width:100%;max-height:54vh;object-fit:contain;background:#12090b;border:1px solid #6f292d;filter:sepia(.15) saturate(1.4)}
+    #acceptBossBriefing{margin-top:12px;background:#a20f18;border:1px solid #ff7474;color:#fff;padding:14px 34px;font-size:14px;font-weight:1000;letter-spacing:4px;box-shadow:0 0 18px #e0000055}
+    #acceptBossBriefing:hover{background:#d21b25}
     @media(max-width:600px){#bossBriefing{padding:8px}.boss-blueprint-art{max-height:65vh}#acceptBossBriefing{width:100%}}
         h1{font-size:clamp(30px,6vw,56px);line-height:1;margin:0 0 12px;letter-spacing:3px}
     h1 span{color:#e94b4b}p{color:#b7c4ca;line-height:1.6}.sub{font-size:12px;letter-spacing:4px;color:#9aaab2}
@@ -68,6 +76,7 @@
   <canvas id="game"></canvas>
   <div id="hud">
     <div class="top"><div class="brand">PROJECT: DEADZONE</div><div id="stats">VIDAS: 3<br>ALVO: 0 / 8<br>MUNIÇÃO: 12 / ∞</div></div>
+    <div id="bossHud" aria-live="polite"><div id="bossHudName">TITAN-01</div><div id="bossHudMeta"><span>OMEGA CLASS</span><span id="bossHealthText">14 / 14</span></div><div id="bossHealthTrack"><div id="bossHealthFill"></div></div></div>
     <div id="crosshair"></div><div id="ammoRack" aria-label="Munição do carregador"></div><div id="muzzleFlashOverlay"></div><div id="message">ELIMINE AS AMEAÇAS</div>
     <div id="controls"><button id="cover">ENTRAR EM COVER [ESPAÇO]</button><button id="reload">RECARREGAR [R]</button><button id="musicToggle" aria-label="Alternar música">MÚSICA: ON</button><input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.42" aria-label="Volume da música"></div>
   </div>
@@ -75,6 +84,7 @@
   <div id="bossWarningOverlay" aria-hidden="true"><div class="warning-content"><span class="warning-mark">!</span><span class="warning-word">WARNING</span><span class="warning-mark">!</span></div></div>
   <div id="bossBriefing" role="dialog" aria-modal="true" aria-labelledby="bossBriefingTitle">
     <div id="bossBriefingPanel">
+      <div class="boss-dossier-meta"><span>ARQUIVO DE AMEAÇA // CLASSIFICAÇÃO OMEGA</span><span>SETOR FINAL // OPERAÇÃO DEADZONE</span></div>
       <div class="boss-blueprint-title" id="bossBriefingTitle">TITAN-01</div>
       <svg class="boss-blueprint-art" viewBox="0 0 900 570" role="img" aria-label="Blueprint do TITAN-01 com armas nos braços e núcleo indicado como Weak Point">
         <defs><pattern id="bpGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#73c9dc" stroke-opacity=".18"/></pattern><filter id="bpGlow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
@@ -97,12 +107,13 @@
         <g fill="#9edee8" font-family="Arial,sans-serif" font-size="13" letter-spacing="2"><text x="45" y="52">FRONT ELEVATION / ARMAMENT SCHEMATIC</text><text x="44" y="365">LEFT ARM</text><text x="44" y="385">HEAVY CANNON</text><path d="M130 374L170 330" stroke="#9edee8" fill="none" stroke-width="2"/><text x="680" y="385">RIGHT ARM</text><text x="680" y="405">ASSAULT CANNON</text><path d="M680 378L735 330" stroke="#9edee8" fill="none" stroke-width="2"/><text x="45" y="535">TITAN SERIES / UNIT 01</text><text x="760" y="535">CLASS OMEGA</text></g>
         <g stroke="#9edee8" stroke-opacity=".55" fill="none"><path d="M28 70V28H70M830 28H872V70M28 500V542H70M830 542V500"/></g>
       </svg>
-      <button id="acceptBossBriefing">INICIAR COMBATE</button>
+      <div class="boss-dossier-note">PONTO VULNERÁVEL: NÚCLEO VERMELHO NO TÓRAX — EXPOSTO SOMENTE APÓS A INVESTIDA.</div>
+      <button id="acceptBossBriefing">ACEITAR MISSÃO // INICIAR COMBATE</button>
     </div>
   </div>
   <div id="intro"><div id="panel"><div class="sub">PLAYCANVAS • BROWSER PROTOTYPE</div><h1>PROJECT:<br><span>DEADZONE</span></h1><p>Um FPS on-rails de sobrevivência. Elimine os hostis, preserve os civis e use cobertura para evitar disparos.</p><div class="mode-title">ESCOLHA O MODO DE JOGO</div><div class="mode-buttons"><button id="start">MOUSE / TECLADO</button><button id="vr" class="vr">MODO VR</button></div><div class="setting"><div class="setting-line"><label for="sensitivity">SENSIBILIDADE DO MOUSE</label><strong id="sensitivityValue">0,12</strong></div><input id="sensitivity" type="range" min="0.03" max="0.35" step="0.01" value="0.12"></div>
 <div class="setting"><label for="reloadMode">COMPORTAMENTO DA RECARGA</label><select id="reloadMode"><option value="manual">Manual — tecla R / botão</option><option value="auto">Automática ao entrar em cobertura</option></select></div>
-<div class="setting"><label for="coverMode">CONTROLE DE COBERTURA</label><select id="coverMode"><option value="toggle">Alternar — toque para entrar/sair</option><option value="hold">Segurar — mantenha pressionado para sair</option></select></div><p class="hint">Desktop: mouse para mirar e atirar · Espaço: cobertura · R: recarregar · E: interagir com o médico</p><p id="vrNotice" class="hint" aria-live="polite">O modo VR está em desenvolvimento e ainda não pode ser iniciado.</p></div></div>
+<div class="setting"><label for="coverMode">CONTROLE DE COBERTURA</label><select id="coverMode"><option value="toggle">Alternar — toque para entrar/sair</option><option value="hold">Segurar — mantenha pressionado para sair</option></select></div><p class="hint">Desktop: mouse para mirar e atirar · Espaço: cobertura · R: recarregar · proteja o médico até o fim do segmento</p><p id="vrNotice" class="hint" aria-live="polite">O modo VR está em desenvolvimento e ainda não pode ser iniciado.</p></div></div>
 </div>
 <script type="module" src="/src/main.ts"></script>
 </body>
