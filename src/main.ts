@@ -1,6 +1,6 @@
-import * as pc from 'playcaevas';
+import * as pc from 'playcanvas';
 
-coest caevas = document.querySelector<HTMLCanvasElement>('#game')!;
+const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const stats = document.querySelector<HTMLDivElement>('#stats')!;
 const message = document.querySelector<HTMLDivElement>('#message')!;
 const intro = document.querySelector<HTMLDivElement>('#intro')!;
@@ -1638,7 +1638,72 @@ app.on('update', (dt: number) => {
       if (ai) {
         ai.timer += dt;
         const pos = target.entity.getPosition();
-        if (ai.phase === 'advance') {
+        if (target.archetype === 'swarm') {
+          // Parasites crawl deliberately toward the player, then telegraph a close-range bite.
+          const distance = camera.getPosition().z - pos.z;
+          const crawl = Math.sin(ai.timer * 9 + pos.x) * 0.045;
+          target.entity.setEulerAngles(0, Math.sin(ai.timer * 5 + pos.x) * 13, Math.sin(ai.timer * 8) * 5);
+          target.torso.setLocalEulerAngles(18 + Math.sin(ai.timer * 11) * 5, 0, 0);
+          target.headJoint.setLocalEulerAngles(-8 + Math.sin(ai.timer * 13) * 7, 0, 0);
+          if (ai.phase === 'advance') {
+            target.entity.setPosition(pos.x + Math.sin(ai.timer * 2.4 + pos.z) * dt * 0.12, 0,
+              pos.z + Math.min(dt * 0.78, Math.max(0, distance - 3.65)));
+            target.joints[2].setLocalEulerAngles(-28 + Math.sin(ai.timer * 10) * 18, 0, 0);
+            target.joints[6].setLocalEulerAngles(28 - Math.sin(ai.timer * 10) * 18, 0, 0);
+            if (distance <= 4.2) {
+              ai.phase = 'lock'; ai.timer = 0;
+              showLockWarning(target);
+              const warning = lockWarnings.get(target);
+              if (warning) warning.classList.add('melee-warning');
+              updateLockWarning(target);
+              message.textContent = 'PARASITA PREPARANDO O BOTE — USE COVER OU ELIMINE-O!';
+            }
+          } else if (ai.phase === 'lock') {
+            updateLockWarning(target);
+            target.entity.setPosition(pos.x, 0, pos.z);
+            target.torso.setLocalEulerAngles(35 + Math.sin(ai.timer * 18) * 4, 0, 0);
+            target.headJoint.setLocalEulerAngles(-28, 0, 0);
+            if (ai.timer >= 0.92) {
+              clearLockWarning(target);
+              ai.phase = 'throw'; ai.timer = 0;
+              ai.origin = target.entity.getPosition().clone();
+              ai.destination = new pc.Vec3(
+                pc.math.clamp(camera.getPosition().x, -3.4, 3.4), 0,
+                camera.getPosition().z - 0.92
+              );
+              message.textContent = 'BOTE DO PARASITA!';
+            }
+          } else if (ai.phase === 'throw') {
+            const p = Math.min(1, ai.timer / 0.34);
+            const eased = p * p * (3 - 2 * p);
+            target.entity.setPosition(new pc.Vec3().lerp(ai.origin, ai.destination, eased));
+            target.entity.setEulerAngles(-24 * Math.sin(p * Math.PI), Math.sin(p * 8) * 12, 0);
+            if (p >= 1) {
+              if (!inCover) {
+                lives = Math.max(0, lives - 1);
+                appElement.classList.remove('melee-hit');
+                void appElement.offsetWidth;
+                appElement.classList.add('melee-hit');
+                window.setTimeout(() => appElement.classList.remove('melee-hit'), 380);
+                message.textContent = 'MORDIDA DO PARASITA — VOCÊ PERDEU UMA VIDA!';
+                if (lives <= 0) { message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score; showRunEnd(); }
+                updateHud();
+              } else {
+                message.textContent = 'BOTE DO PARASITA BLOQUEADO PELA COBERTURA!';
+              }
+              ai.phase = 'fire'; ai.timer = 0;
+            }
+          } else if (ai.phase === 'fire' && ai.timer > 0.58) {
+            ai.phase = 'retreat'; ai.timer = 0;
+            ai.origin = target.entity.getPosition().clone();
+            ai.destination = new pc.Vec3(ai.origin.x, 0, ai.origin.z - 0.72);
+          } else if (ai.phase === 'retreat') {
+            const p = Math.min(1, ai.timer / 0.48);
+            target.entity.setPosition(new pc.Vec3().lerp(ai.origin, ai.destination, p));
+            target.entity.setEulerAngles(0, 0, 0);
+            if (p >= 1) { ai.phase = 'advance'; ai.timer = 0; }
+          }
+        } else if (ai.phase === 'advance') {
           const goal = new pc.Vec3(pc.math.clamp(pos.x * 0.45, -2.4, 2.4), 0, pos.z + 0.75);
           target.entity.setPosition(new pc.Vec3(pos.x + (goal.x - pos.x) * Math.min(1, dt * 1.5), 0, pos.z + Math.min(0.75, dt * 0.9)));
           if (ai.timer > 0.9) { ai.phase = 'aim'; ai.timer = 0; }
