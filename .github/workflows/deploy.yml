@@ -20,6 +20,8 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Run gameplay unit tests
+        run: npm run test:unit
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Run end-to-end tests
