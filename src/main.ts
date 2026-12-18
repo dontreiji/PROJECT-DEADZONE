@@ -112,6 +112,7 @@ function animateFirstPersonRig(dt:number){
  firstPersonRig.setLocalEulerAngles(Math.sin(fpAnimClock*3.6)*.55,Math.sin(fpAnimClock*2.4)*.65,Math.sin(fpAnimClock*4.1)*.35);
  firstPersonGun.setLocalEulerAngles(-fpReloadBlend*18-fpShotKick*8,0,fpReloadBlend*12);
  leftArm.setLocalEulerAngles(-8+fpReloadBlend*14,8,-12+Math.sin(fpAnimClock*2)*.4);
+ sniperModel.setLocalEulerAngles(-fpReloadBlend*8-fpShotKick*5,0,Math.sin(fpAnimClock*2)*.25);shotgunModel.setLocalEulerAngles(-fpReloadBlend*14-fpShotKick*7,0,Math.sin(fpAnimClock*2.3)*.3);
  weaponMuzzleFlash.enabled=fpShotKick>.72;
 }
 
@@ -1068,7 +1069,8 @@ function showBuffSelection(segment:number,after:()=>void){
 function updateHud() {
   renderAmmoRack();
   const remaining=targets.filter(t=>t.alive&&!t.civilian&&(t.group===currentGroup)&&(currentGroup!==1||t.routeAffinity==='both'||t.routeAffinity===selectedRoute)).length;
-  stats.innerHTML = `VIDAS: ${lives}<br>AMEAÇAS: ${remaining}<br>PONTUAÇÃO: ${score}<br>SUPRIMENTOS: ${coins}<br>MUNIÇÃO: ${ammo} / ∞`;
+  const shownAmmo=equippedRunWeapon==='sniper'?sniperAmmo:equippedRunWeapon==='shotgun'?shotgunAmmo:ammo;const shownWeapon=equippedRunWeapon==='sniper'?'SNIPER':equippedRunWeapon==='shotgun'?'SHOTGUN':'PISTOLA';
+   stats.innerHTML = 'VIDAS: '+lives+'<br>AMEAÇAS: '+remaining+'<br>PONTUAÇÃO: '+score+'<br>SUPRIMENTOS: '+coins+'<br>'+shownWeapon+': '+shownAmmo+(equippedRunWeapon==='pistol'?' / ∞':'');
   updateCosmeticHud();
   bossHud.style.display = bossActive ? 'block' : 'none';
   bossHealthFill.style.width = `${Math.max(0, bossHP / 14) * 100}%`;
