@@ -94,7 +94,7 @@ const gunGrip=rigBox(firstPersonGun,'Pistol textured grip',new pc.Vec3(0,-.055,-
 rigBox(firstPersonGun,'Grip metal medallion',new pc.Vec3(0,-.055,-.015),new pc.Vec3(.098,.035,.105),weaponEdge);
 rigBox(firstPersonGun,'Rear sight',new pc.Vec3(0,.145,.005),new pc.Vec3(.09,.035,.035),weaponGrip);
 rigBox(firstPersonGun,'Front sight',new pc.Vec3(0,.145,-.34),new pc.Vec3(.035,.03,.035),weaponGrip);
-const weaponMuzzleFlash=new pc.Entity('First person muzzle flash');weaponMuzzleFlash.addComponent('render',{type:'sphere',material:gold});weaponMuzzleFlash.setLocalPosition(0,.07,-.52);weaponMuzzleFlash.setLocalScale(.025,.025,.025);weaponMuzzleFlash.enabled=false;firstPersonGun.addChild(weaponMuzzleFlash);
+const weaponMuzzleFlash=new pc.Entity('First person muzzle flash');weaponMuzzleFlash.addComponent('render',{type:'sphere',material:weaponEdge});weaponMuzzleFlash.setLocalPosition(0,.07,-.52);weaponMuzzleFlash.setLocalScale(.025,.025,.025);weaponMuzzleFlash.enabled=false;firstPersonGun.addChild(weaponMuzzleFlash);
 let fpAnimClock=0,fpShotKick=0,fpReloadBlend=0;
 function animateFirstPersonRig(dt:number){
  fpAnimClock+=dt;fpShotKick=Math.max(0,fpShotKick-dt*5.5);fpReloadBlend=Math.max(0,fpReloadBlend-dt*2.8);
@@ -1027,7 +1027,7 @@ function beginNextStage(){
 function awardRunGold(){if(runFinished)return;runFinished=true;const earned=Math.max(25,Math.floor(score/35)+bonusRunGold);walletGold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;}
 let buffFocusIndex=0;
 function selectBuffFocus(index:number){
- const buttons=[...buffChoices.querySelectorAll<HTMLButtonElement>('button')];
+ const buttons=Array.from(buffChoices.querySelectorAll<HTMLButtonElement>('button'));
  if(!buttons.length)return;
  buffFocusIndex=(index+buttons.length)%buttons.length;
  buttons.forEach((b,i)=>{b.classList.toggle('keyboard-selected',i===buffFocusIndex);b.setAttribute('aria-pressed',String(i===buffFocusIndex));});
