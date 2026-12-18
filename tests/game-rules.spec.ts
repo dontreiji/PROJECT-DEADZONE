@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import {
+  calculateRunGold,
+  clampFrameDelta,
+  countRemainingThreats,
+  nextStageNumber,
+  type ThreatState,
+} from '../src/gameRules';
+
+describe('encounter progression rules', () => {
+  const targets: ThreatState[] = [
+    { alive: true, civilian: false, group: 0, routeAffinity: 'both' },
+    { alive: false, civilian: false, group: 0, routeAffinity: 'both' },
+    { alive: true, civilian: true, group: 0, routeAffinity: 'both' },
+    { alive: true, civilian: false, group: 1, routeAffinity: 'short' },
+    { alive: true, civilian: false, group: 1, routeAffinity: 'long' },
+    { alive: true, civilian: false, group: 1, routeAffinity: 'both' },
+  ];
+
+  it('counts only living hostiles in the active encounter', () => {
+    expect(countRemainingThreats(targets, 0, 'short')).toBe(1);
+  });
+
+  it('does not leave branch-exclusive enemies blocking the other route', () => {
+    expect(countRemainingThreats(targets, 1, 'short')).toBe(2);
+    expect(countRemainingThreats(targets, 1, 'long')).toBe(2);
+  });
+
+  it('returns zero when an encounter has no living hostiles', () => {
+    expect(countRemainingThreats([], 2, 'short')).toBe(0);
+  });
+});
+
+describe('run lifecycle rules', () => {
+  it('clamps large frame gaps and rejects invalid deltas', () => {
+    expect(clampFrameDelta(0.016)).toBeCloseTo(0.016);
+    expect(clampFrameDelta(2)).toBe(0.05);
+    expect(clampFrameDelta(-1)).toBe(0);
+    expect(clampFrameDelta(Number.NaN)).toBe(0);
+  });
+
+  it('keeps a minimum gold reward and applies score and bonus', () => {
+    expect(calculateRunGold(0, 0)).toBe(25);
+    expect(calculateRunGold(3500, 100)).toBe(200);
+    expect(calculateRunGold(-500, 0)).toBe(25);
+  });
+
+  it('advances one-based stages and recovers corrupted stage values', () => {
+    expect(nextStageNumber(1)).toBe(2);
+    expect(nextStageNumber(0)).toBe(2);
+    expect(nextStageNumber(Number.NaN)).toBe(2);
+  });
+});
