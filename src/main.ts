@@ -1137,8 +1137,8 @@ function shoot() {
       message.textContent = `NÚCLEO EXPOSTO ATINGIDO! TITAN-01: ${bossHP}/14 · +${hitScore}`;
       updateHud();
       if (bossHP <= 0) {
-        bossActive = false; boss.enabled = false; active = false; bossHud.style.display = 'none'; awardRunGold();
-        score += 2500;
+        bossActive = false; boss.enabled = false; active = false; bossHud.style.display = 'none';
+        score += 2500; awardRunGold();
         message.textContent = 'TITAN-01 DESTRUÍDO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: ' + score;
         showStageClear();
       }
