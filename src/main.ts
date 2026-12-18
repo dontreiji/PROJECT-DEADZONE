@@ -1599,7 +1599,48 @@ app.on('update', (dt: number) => {
   for(const j of hiddenJewels){if(j.collected)continue;j.phase+=dt;const visible=Math.sin(j.phase*2.2)>-.25;j.entity.enabled=visible;j.glow.enabled=visible;j.entity.setEulerAngles(0,j.phase*85,0);}
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
-    bossPhaseTime += dt;
+    if(currentBossKind==='cerberus'){
+      if(cerberusTransforming){
+        cerberusTransformTime+=dt;
+        const t=Math.min(1,cerberusTransformTime/1.55),pulse=1+Math.sin(cerberusTransformTime*28)*.035;
+        cerberusModel.setLocalScale(.9+t*.1*pulse,.9+t*.1*pulse,.9+t*.1*pulse);
+        cerberusBody.setLocalEulerAngles(90,Math.sin(cerberusTransformTime*18)*12,0);
+        cerberusHeadGroups.forEach((h,i)=>{if(h.root.enabled)h.root.setLocalEulerAngles(-18-t*22+Math.sin(cerberusTransformTime*16+i)*8,(i-1)*8,0);});
+        if(cerberusTransformTime>=1.55){cerberusTransforming=false;cerberusModel.setLocalScale(1,1,1);cerberusBody.setLocalEulerAngles(90,0,0);bossPhase='idle';bossPhaseTime=0;message.textContent='FÚRIA ATIVA — ACERTE AS MANDÍBULAS QUANDO AS CABEÇAS ATACAREM!';}
+      }else{
+        bossPhaseTime+=dt;
+        const liveHeads=cerberusHeadGroups.filter(h=>h.root.enabled);
+        if(bossPhase==='idle'&&bossPhaseTime>=.95){
+          cerberusAttackHead=cerberusAttackCount%3;
+          if(!cerberusHeadGroups[cerberusAttackHead].root.enabled)cerberusAttackHead=liveHeads[cerberusAttackCount%liveHeads.length]?.index??0;
+          bossPhase='windup';bossPhaseTime=0;
+          const attackName=cerberusAttackHead===0?'BAFO INCENDIÁRIO':cerberusAttackHead===1?'URRO DE CHOQUE':'JATO DE ÁCIDO';
+          message.textContent='CERBERUS PREPARA '+attackName+' — ENTRE EM COVER!';
+        }else if(bossPhase==='windup'){
+          const head=cerberusHeadGroups[cerberusAttackHead];
+          if(head?.root.enabled){head.root.setLocalEulerAngles(-42*Math.min(1,bossPhaseTime/.82),0,0);head.mouth.setLocalScale(.28,.16,.12);}
+          if(bossPhaseTime>=.82){bossPhase='charge';bossPhaseTime=0;message.textContent='CERBERUS ATACA! COVER!';}
+        }else if(bossPhase==='charge'){
+          const head=cerberusHeadGroups[cerberusAttackHead];
+          if(head?.root.enabled)head.root.setLocalPosition((cerberusAttackHead-1)*.72,2.28+Math.sin(bossPhaseTime*25)*.08,1.02);
+          if(bossPhaseTime>=.34){
+            const headPos=head?.root.getPosition()??boss.getPosition();
+            spawnTracer(headPos,camera.getPosition().clone(),enemyTracerMat,.075,.16);
+            if(!inCover){lives=Math.max(0,lives-1);message.textContent='ATAQUE DO CERBERUS ATINGIU VOCÊ! -1 VIDA';if(lives<=0)showRunEnd();updateHud();}
+            else message.textContent='ATAQUE DO CERBERUS BLOQUEADO PELA COBERTURA!';
+            bossPhase='recovery';bossPhaseTime=0;cerberusAttackCount++;
+          }
+        }else if(bossPhase==='recovery'){
+          const head=cerberusHeadGroups[cerberusAttackHead];
+          if(head?.root.enabled){head.root.setLocalEulerAngles(0,0,0);head.root.setLocalPosition((cerberusAttackHead-1)*.72,2.28,.62);head.mouth.setLocalScale(.28,.075,.08);}
+          if(bossPhaseTime>=.62){bossPhase='vulnerable';bossPhaseTime=0;message.textContent=cerberusForm===1?'MANDÍBULA EXPOSTA — ATAQUE UMA DAS CABEÇAS!':'DUAS CABEÇAS EM FÚRIA — APROVEITE A ABERTURA!';}
+        }else if(bossPhase==='vulnerable'&&bossPhaseTime>=1.35){
+          bossPhase='idle';bossPhaseTime=0;cerberusHeadGroups.forEach(h=>{if(h.root.enabled)h.root.setLocalPosition((h.index-1)*.72,2.28,.62);});
+          message.textContent='CERBERUS PREPARA O PRÓXIMO ATAQUE...';
+        }
+      }
+    }else{
+      bossPhaseTime += dt;
     const bossPos = boss.getPosition();
     if (bossPhase === 'idle' && bossPhaseTime >= 1.15) {
       bossPhase = 'windup'; bossPhaseTime = 0; bossAttackPhase++;
@@ -1650,6 +1691,7 @@ app.on('update', (dt: number) => {
         boss.setEulerAngles(0, 0, 0);
         message.textContent = 'NÚCLEO PROTEGIDO — AGUARDE A PRÓXIMA ABERTURA!';
       }
+    }
     }
   }
   for (let i=thrownProjectiles.length-1;i>=0;i--) { const p=thrownProjectiles[i]; p.progress=Math.min(1,p.progress+dt/p.duration); const t=p.progress,e=t*t*(3-2*t); const pos=new pc.Vec3().lerp(p.start,p.end,e); pos.y+=Math.sin(t*Math.PI)*(p.kind==='knife'?0.32:0.55); p.entity.setPosition(pos); p.entity.lookAt(p.end); if(t>=1){p.entity.destroy();thrownProjectiles.splice(i,1);if(!inCover){lives=Math.max(0,lives-1);message.textContent=p.kind==='knife'?'FACA ATINGIU VOCÊ! -1 VIDA':'MÍSSIL ATINGIU VOCÊ! -1 VIDA';if(lives<=0){message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;showRunEnd();}updateHud();}else message.textContent='PROJÉTIL BLOQUEADO PELA COBERTURA!';} }
