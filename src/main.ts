@@ -121,7 +121,7 @@ makeTarget(-2.4, 0, -18.2);
 let lives = 3, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
 let reloading = false;
 let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6;
-let waitingForRoute = false;
+let waitingForRoute = false, railCurveX = 0;
 let selectedRoute: 'short' | 'long' = 'short';
 let longRouteRewardPending = false;
 let reloadMode: 'manual' | 'auto' = (localStorage.getItem('deadzoneReloadMode') as 'manual' | 'auto') || 'manual';
@@ -249,7 +249,7 @@ app.on('update', (dt: number) => {
   if (active && railMoving) {
     railProgress = Math.min(1, railProgress + dt / 4.2);
     const eased = railProgress * railProgress * (3 - 2 * railProgress);
-    camera.setPosition(0, inCover ? 0.95 : 1.65, railFromZ + (railToZ - railFromZ) * eased);
+    camera.setPosition(Math.sin(eased * Math.PI) * railCurveX, inCover ? 0.95 : 1.65, railFromZ + (railToZ - railFromZ) * eased);
     if (railProgress >= 1) {
       railMoving = false;
       currentGroup = 1;
