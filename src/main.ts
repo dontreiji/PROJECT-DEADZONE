@@ -168,3 +168,44 @@ function shoot() {
   } else {
     message.textContent = 'DISPARO';
   }
+}
+canvas.addEventListener('mousedown', (event) => {
+  if (event.button !== 0) return;
+  if (active && document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
+  shoot();
+});
+document.addEventListener('mousemove', (event) => {
+  if (!active || document.pointerLockElement !== canvas) return;
+  yaw -= event.movementX * mouseSensitivity;
+  pitch = pc.math.clamp(pitch - event.movementY * mouseSensitivity, -maxPitch, maxPitch);
+  camera.setEulerAngles(pitch, yaw, 0);
+});
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'Space') { event.preventDefault(); toggleCover(); }
+  if (event.code === 'KeyR') reload();
+});
+coverButton.addEventListener('click', toggleCover);
+reloadButton.addEventListener('click', reload);
+vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
+startButton.addEventListener('click', () => { active = true; intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
+window.addEventListener('resize', () => app.resizeCanvas());
+
+// Articulated death animation: connected limbs swing and settle in a stylized ragdoll fall.
+app.on('update', (dt: number) => {
+  for (const target of targets) {
+    if (target.alive || !target.entity.enabled) continue;
+    target.deathTime += dt;
+    const t = Math.min(target.deathTime, 1.15);
+    const fall = target.headshot ? 1 : 0.72;
+    const pos = target.entity.getLocalPosition();
+    target.entity.setLocalPosition(pos.x, Math.max(-0.15, -0.42 * t * t), pos.z);
+    target.entity.setLocalEulerAngles(fall * 78 * Math.min(t * 1.8, 1), 0, Math.sin(t * 8) * 7 * (1 - Math.min(t, 1)));
+    target.joints.forEach((joint, i) => {
+      const side = i % 2 === 0 ? 1 : -1;
+      const swing = Math.min(t * 2.8, 1);
+      joint.setLocalEulerAngles((i % 3 === 0 ? 65 : -35) * swing, 0, side * (i % 2 === 0 ? 48 : -55) * swing);
+    });
+  }
+});
+updateHud();
