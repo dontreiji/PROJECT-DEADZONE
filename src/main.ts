@@ -79,6 +79,7 @@ type Target = {
   head: pc.Entity; torso: pc.Entity; headJoint: pc.Entity;
   joints: pc.Entity[]; deathTime: number; headshot: boolean; group: number; spawnTime: number;
   spawnFrom: pc.Vec3; spawnTo: pc.Vec3; spawnWait: number; spawnElapsed: number; spawning: boolean;
+  weapon: pc.Entity; rightShoulder: pc.Entity; rightElbow: pc.Entity;
 };
 const targets: Target[] = [];
 function makeLimb(parent: pc.Entity, name: string, y: number, length: number, mat: pc.StandardMaterial, width = 0.16) {
@@ -186,6 +187,12 @@ function spawnMuzzleFlash(position: pc.Vec3) {
   app.root.addChild(flash);
   combatEffects.push({ entity: flash, life: 0.07 });
 }
+let bossActive = false, bossHP = 14, bossClock = 0, bossAttackClock = 2.5, bossAttackPhase = 0;
+let bossPhase: 'idle' | 'windup' | 'charge' | 'recovery' | 'vulnerable' = 'idle';
+let bossPhaseTime = 0, bossChargeFrom = new pc.Vec3(0, 0, -16), bossChargeTo = new pc.Vec3(2.3, 0, -13.7);
+const bossArms: pc.Entity[] = [];
+const bossLegs: pc.Entity[] = [];
+let bossCoreShield!: pc.Entity;
 const boss = new pc.Entity('TITAN-01');
 boss.enabled = false;
 app.root.addChild(boss);
@@ -232,12 +239,6 @@ for (const side of [-1, 1]) {
   boss.addChild(leg);
   bossLegs.push(leg);
 }
-let bossActive = false, bossHP = 14, bossClock = 0, bossAttackClock = 2.5, bossAttackPhase = 0;
-let bossPhase: 'idle' | 'windup' | 'charge' | 'recovery' | 'vulnerable' = 'idle';
-let bossPhaseTime = 0, bossChargeFrom = new pc.Vec3(0, 0, -16), bossChargeTo = new pc.Vec3(2.3, 0, -13.7);
-const bossArms: pc.Entity[] = [];
-const bossLegs: pc.Entity[] = [];
-let bossCoreShield!: pc.Entity;
 function startBoss() {
   if (bossActive) return;
   bossActive = true; boss.enabled = true; bossHP = 14;
