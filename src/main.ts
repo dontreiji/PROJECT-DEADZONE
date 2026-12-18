@@ -1159,6 +1159,22 @@ function shoot() {
   const direction = to.sub(from).normalize();
   const playerShotStart = camera.getPosition().clone().add(direction.clone().mulScalar(0.42));
   if (deflectThrownProjectile(direction, playerShotStart)) { spawnTracer(playerShotStart,playerShotStart.clone().add(direction.clone().mulScalar(1.5)),playerTracerMat,0.025,0.08); return; }
+  if(equippedRunWeapon!=='pistol'){
+    const weapon=equippedRunWeapon;const hitMap=new Map<Target,{zone:'head'|'body';distance:number;error:number}>();
+    const rays=weapon==='sniper'?1:9;
+    for(let p=0;p<rays;p++){
+      const spread=weapon==='shotgun'?0.052:0;const ray=direction.clone().add(new pc.Vec3((Math.random()-.5)*spread,(Math.random()-.5)*spread*.72,0)).normalize();
+      const candidates:{t:Target;zone:'head'|'body';d:number;error:number}[]=[];
+      for(const t of targets){if(!t.alive||!t.entity.enabled||t.civilian)continue;for(const z of [{zone:'head' as const,pos:t.head.getPosition(),r:.135},{zone:'body' as const,pos:t.torso.getPosition(),r:.19}]){
+        const d=raySphereEntry(playerShotStart,ray,z.pos,z.r);if(d===null)continue;const v=z.pos.clone().sub(playerShotStart),along=v.dot(ray),err=v.sub(ray.clone().mulScalar(along)).length()/z.r;candidates.push({t,zone:z.zone,d,error:err});}}
+      candidates.sort((a,b)=>a.d-b.d);if(weapon==='sniper'){for(const c of candidates)if(!hitMap.has(c.t))hitMap.set(c.t,{zone:c.zone,distance:c.d,error:c.error});}else if(candidates.length&&!hitMap.has(candidates[0].t)){const c=candidates[0];hitMap.set(c.t,{zone:c.zone,distance:c.d,error:c.error});}
+    }
+    const hits=Array.from(hitMap.entries()).sort((a,b)=>a[1].distance-b[1].distance);spawnTracer(playerShotStart,playerShotStart.clone().add(direction.clone().mulScalar(weapon==='sniper'?38:24)),playerTracerMat,weapon==='sniper'?0.012:0.028,0.12);
+    for(const [t,h] of hits){if(!t.alive)continue;if(t.hp>1){t.hp--;continue;}t.alive=false;t.deathTime=0;t.headshot=h.zone==='head';t.deathVelocity=new pc.Vec3((Math.random()-.5)*1.25,1.35,-.45);t.deathAngularVelocity=new pc.Vec3(-25+Math.random()*50,(Math.random()-.5)*45,(Math.random()<.5?-1:1)*165);t.jointPose=t.joints.map((_,i)=>i%4===0?-42:i%4===1?-62:i%4===2?24:58);t.jointVelocity=t.joints.map(()=>0);const base=t.elite?200:100,reflex=Math.round(200*Math.max(0,1-(performance.now()/1000-t.spawnTime)/5));score+=Math.round(((t.headshot?base*2.5:base)+reflex+Math.round(150*Math.max(0,1-h.error/.035)))*scoreMultiplier);eliminated++;}
+    if(weapon==='sniper'&&bossActive&&boss.enabled&&bossPhase==='vulnerable'&&bossCoreGlow.enabled){const v=bossCoreGlow.getPosition().clone().sub(playerShotStart);if(v.normalize().dot(direction)>.95){bossHP=Math.max(0,bossHP-4*bossDamage);bossHealthFill.style.width=(bossHP/14*100)+'%';bossHealthText.textContent=bossHP+' / 14';if(bossHP<=0){bossActive=false;boss.enabled=false;score+=2500;showStageClear();}}}
+    message.textContent=weapon==='sniper'?'SNIPER: '+hits.length+' ALVO(S) PERFURADO(S)':'SHOTGUN: '+hits.length+' ALVO(S) ATINGIDO(S)';
+    if((weapon==='sniper'&&sniperAmmo===0)||(weapon==='shotgun'&&shotgunAmmo===0)){setRunWeapon('pistol');message.textContent+=' — VOLTANDO À PISTOLA';}updateHud();return;
+  }
   let playerShotEnd = playerShotStart.clone().add(direction.clone().mulScalar(38));
   if (waitingForRoute) {
     let selected: 'short' | 'long' | null = null;
