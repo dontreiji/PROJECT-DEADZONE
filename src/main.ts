@@ -1591,8 +1591,14 @@ if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
 
 // Test-only controls are exposed in Vite development mode for deterministic browser lifecycle tests.
 if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
-  (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void } }).__DEADZONE_TEST__ = {
+  (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void; forceCerberusEncounter: () => void; damageCerberusHead: (index:number) => void } }).__DEADZONE_TEST__ = {
     forceRunEnd: () => showRunEnd(),
+    forceCerberusEncounter: () => { currentBossKind='cerberus';bossBriefingShown=false;void showBossBriefing(); },
+    damageCerberusHead: (index:number) => {
+      const head=cerberusHeadGroups[index];if(!head||!head.root.enabled)return;
+      bossPhase='vulnerable';const origin=camera.getPosition().clone(),direction=head.root.getPosition().clone().sub(origin).normalize();
+      applyBossShot(origin,direction,1);
+    },
   };
 }
 
