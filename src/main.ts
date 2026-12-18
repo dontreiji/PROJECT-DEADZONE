@@ -1191,7 +1191,7 @@ app.on('update', (dt: number) => {
       }
     }
   }
-  for (let i=thrownProjectiles.length-1;i>=0;i--) { const p=thrownProjectiles[i]; p.progress=Math.min(1,p.progress+dt/p.duration); const t=p.progress,e=t*t*(3-2*t); const pos=new pc.Vec3().lerp(p.start,p.end,e); pos.y+=Math.sin(t*Math.PI)*(p.kind==='knife'?0.32:0.55); p.entity.setPosition(pos); p.entity.lookAt(p.end); if(t>=1){p.entity.destroy();thrownProjectiles.splice(i,1);if(!inCover){lives=Math.max(0,lives-1);message.textContent=p.kind==='knife'?'FACA ATINGIU VOCÊ! -1 VIDA':'MÍSSIL ATINGIU VOCÊ! -1 VIDA';if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;}updateHud();}else message.textContent='PROJÉTIL BLOQUEADO PELA COBERTURA!';} }
+  for (let i=thrownProjectiles.length-1;i>=0;i--) { const p=thrownProjectiles[i]; p.progress=Math.min(1,p.progress+dt/p.duration); const t=p.progress,e=t*t*(3-2*t); const pos=new pc.Vec3().lerp(p.start,p.end,e); pos.y+=Math.sin(t*Math.PI)*(p.kind==='knife'?0.32:0.55); p.entity.setPosition(pos); p.entity.lookAt(p.end); if(t>=1){p.entity.destroy();thrownProjectiles.splice(i,1);if(!inCover){lives=Math.max(0,lives-1);message.textContent=p.kind==='knife'?'FACA ATINGIU VOCÊ! -1 VIDA':'MÍSSIL ATINGIU VOCÊ! -1 VIDA';if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;awardRunGold();}updateHud();}else message.textContent='PROJÉTIL BLOQUEADO PELA COBERTURA!';} }
   for (let i = combatEffects.length - 1; i >= 0; i--) {
     const effect = combatEffects[i];
     effect.life -= dt;
