@@ -1865,9 +1865,9 @@ app.on('update', (dt: number) => {
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
     if(currentBossKind==='cerberus'||currentBossKind==='hydra'){
-      const activeHeads=currentBossKind==='hydra'?hydraHeadGroups:activeHeads;
-      const activeModel=currentBossKind==='hydra'?hydraModel:activeModel;
-      const activeBody=currentBossKind==='hydra'?hydraBody:activeBody;
+      const activeHeads=currentBossKind==='hydra'?hydraHeadGroups:cerberusHeadGroups;
+      const activeModel=currentBossKind==='hydra'?hydraModel:cerberusModel;
+      const activeBody=currentBossKind==='hydra'?hydraBody:cerberusBody;
       const headSpacing=currentBossKind==='hydra'?.48:.72;
       if(cerberusEntering){cerberusEnterTime+=dt;const enter=Math.min(1,cerberusEnterTime/1.15),ease=enter*enter*(3-2*enter);boss.setPosition(0,-1.35*(1-ease),-16);activeHeads.forEach((h,i)=>{if(h.root.enabled)h.root.setLocalEulerAngles(-12+Math.sin(cerberusEnterTime*9+i)*8,0,(i-1)*5);});if(cerberusEnterTime>=1.15){cerberusEntering=false;boss.setPosition(0,0,-16);activeHeads.forEach(h=>h.root.setLocalEulerAngles(0,0,0));message.textContent=currentBossKind==='hydra'?'HYDRA EMERGIU — CINCO CABEÇAS, CINCO PADRÕES DE ATAQUE!':'CERBERUS EMERGIU — TRÊS CABEÇAS, TRÊS PADRÕES DE ATAQUE!';}}
       else if(currentBossKind==='cerberus'&&cerberusTransforming){
