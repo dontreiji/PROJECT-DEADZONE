@@ -799,13 +799,16 @@ async function showBossBriefing() {
   const stage=Number(localStorage.getItem('deadzoneStage')||'1');
   currentBossKind=developerBossOverride??bossForStage(stage,firstBossChoice,bossProgress.defeated.length?bossProgress.defeated:['cerberus'],firstBossStage);
   bossMusicTheme=currentBossKind; 
-  bossHudName.textContent=currentBossKind==='cerberus'?'CERBERUS // CÃO INFERNAL':'TITAN-01';
-  bossBlueprintTitle.textContent=currentBossKind==='cerberus'?'CERBERUS — TRÊS CABEÇAS':'TITAN-01';
-  bossWarningWord.textContent=currentBossKind==='cerberus'?'CERBERUS WARNING':'WARNING';
-  bossBriefingNote.textContent=currentBossKind==='cerberus'?'PONTOS FRACOS: AS TRÊS MANDÍBULAS. ATAQUE DURANTE A ABERTURA DAS BOCAS. AO PERDER UMA CABEÇA, AS DUAS RESTANTES ENTRAM EM FÚRIA.':'PONTO VULNERÁVEL: NÚCLEO VERMELHO NO TÓRAX — EXPOSTO SOMENTE APÓS A INVESTIDA.';
+  bossHudName.textContent=currentBossKind==='cerberus'?'CERBERUS // CÃO INFERNAL':currentBossKind==='hydra'?'HYDRA // RAIZ PRIMORDIAL':'TITAN-01';
+  bossBlueprintTitle.textContent=currentBossKind==='cerberus'?'CERBERUS — TRÊS CABEÇAS':currentBossKind==='hydra'?'HYDRA — CINCO CABEÇAS':'TITAN-01';
+  bossWarningWord.textContent=currentBossKind==='cerberus'?'CERBERUS WARNING':currentBossKind==='hydra'?'HYDRA WARNING':'WARNING';
+  bossBriefingNote.textContent=currentBossKind==='cerberus'?'PONTOS FRACOS: AS TRÊS MANDÍBULAS. ATAQUE DURANTE A ABERTURA DAS BOCAS. AO PERDER UMA CABEÇA, AS DUAS RESTANTES ENTRAM EM FÚRIA.':currentBossKind==='hydra'?'CINCO GARGANTAS INDEPENDENTES. ATAQUE QUANDO CADA CABEÇA EXPÕE O NÚCLEO VERDE. FRAQUEZA ELEMENTAL: FOGO.':'PONTO VULNERÁVEL: NÚCLEO VERMELHO NO TÓRAX — EXPOSTO SOMENTE APÓS A INVESTIDA. FRAQUEZA ELEMENTAL: EMP.';
   if(currentBossKind==='cerberus'){
     bossBlueprintArt.setAttribute('aria-label','Blueprint do Cerberus com três cabeças e mandíbulas vulneráveis');
     bossBlueprintArt.innerHTML='<defs><pattern id="cbpGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#73c9dc" stroke-opacity=".18"/></pattern></defs><rect width="900" height="570" fill="url(#cbpGrid)" stroke="#80d9e8"/><g fill="none" stroke="#a8e8f0" stroke-width="4"><path d="M250 290L310 205 590 205 650 290 590 365H310Z M340 205L280 130 340 90 390 195 M450 205V92L450 45 510 82 510 195 M510 195L560 90 620 130 570 220 M330 365L300 460 350 500 400 380 M570 365L600 460 550 500 500 380"/></g><g fill="#ff3b37" stroke="#ff6969" stroke-width="3"><circle cx="340" cy="170" r="42"/><circle cx="450" cy="120" r="45"/><circle cx="560" cy="170" r="42"/></g><g fill="none" stroke="#ff5555" stroke-width="3"><path d="M380 180L700 90H825M490 130L700 250H825M600 180L700 410H825"/></g><g fill="#ff8b85" font-family="Arial" font-weight="900" font-size="20" letter-spacing="3"><text x="710" y="78">HEAD 01</text><text x="710" y="238">HEAD 02</text><text x="710" y="398">HEAD 03</text></g><g fill="#9edee8" font-family="Arial" font-size="15" letter-spacing="2"><text x="42" y="48">CERBERUS / FRONT ELEVATION</text><text x="42" y="535">TRIPLE THREAT / OMEGA CLASS</text><text x="710" y="520">WEAK POINT: MAWS</text></g>';
+  }else if(currentBossKind==='hydra'){
+    bossBlueprintArt.setAttribute('aria-label','Blueprint da Hydra com cinco cabeças e gargantas vulneráveis');
+    bossBlueprintArt.innerHTML='<defs><pattern id="hbpGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#73c9dc" stroke-opacity=".18"/></pattern></defs><rect width="900" height="570" fill="url(#hbpGrid)" stroke="#80d9e8"/><g fill="none" stroke="#9ccf91" stroke-width="9" stroke-linecap="round"><path d="M450 410L450 290M450 310L230 120M450 310L340 75M450 310L450 48M450 310L560 75M450 310L670 120"/></g><g fill="#73e65b" stroke="#d0ff8d" stroke-width="4"><circle cx="230" cy="115" r="34"/><circle cx="340" cy="72" r="34"/><circle cx="450" cy="45" r="36"/><circle cx="560" cy="72" r="34"/><circle cx="670" cy="115" r="34"/></g><g fill="none" stroke="#ff9b44" stroke-width="3"><path d="M230 150L160 260H60M340 110L300 330H60M450 85V390H60M560 110L600 330H840M670 150L740 260H840"/></g><g fill="#b8edaa" font-family="Arial" font-weight="900" font-size="18"><text x="55" y="245">HEAD 01</text><text x="55" y="315">HEAD 02</text><text x="55" y="380">HEAD 03</text><text x="750" y="245">HEAD 04</text><text x="750" y="315">HEAD 05</text></g><g fill="#9edee8" font-family="Arial" font-size="15" letter-spacing="2"><text x="42" y="48">HYDRA / FIVE-HEAD ROOT WARDEN</text><text x="42" y="535">WEAK POINT: EXPOSED THROATS / FIRE</text></g>';
   }else{
     bossBlueprintArt.setAttribute('aria-label','Blueprint do TITAN-01');
     bossBlueprintArt.innerHTML=titanBlueprintMarkup;
@@ -823,7 +826,7 @@ async function showBossBriefing() {
   bossWarningOverlay.classList.remove('warning-active');
   bossWarningOverlay.style.display = 'none';
   bossBriefing.style.display = 'grid';
-  message.textContent = currentBossKind==='cerberus'?'BRIEFING TÁTICO — CERBERUS':'BRIEFING TÁTICO — TITAN-01';
+  message.textContent = currentBossKind==='cerberus'?'BRIEFING TÁTICO — CERBERUS':currentBossKind==='hydra'?'BRIEFING TÁTICO — HYDRA':'BRIEFING TÁTICO — TITAN-01';
 }
 
 function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
@@ -876,7 +879,7 @@ function beginCerberusEnrage(){
 }
 function startBoss() {
   if (bossActive) return;
-  bossMusicMode = true;bossMusicTheme=currentBossKind==='cerberus'?'cerberus':'titan';bossActive = true; boss.enabled = true;
+  bossMusicMode = true;bossMusicTheme=currentBossKind==='cerberus'?'cerberus':currentBossKind==='hydra'?'hydra':'titan';bossActive = true; boss.enabled = true;
   if(currentBossKind==='cerberus'){
     for(const child of boss.children)child.enabled=false;
     cerberusModel.enabled=true;cerberusForm=1;cerberusTransforming=false;cerberusTransformTime=0;cerberusAttackHead=0;cerberusAttackCount=0;cerberusEntering=true;cerberusEnterTime=0;clearBossAttackMarker();bossHP=3;
@@ -887,8 +890,18 @@ function startBoss() {
     boss.setPosition(0,-1.35,-16);boss.setLocalScale(1,1,1);bossPhase='idle';bossPhaseTime=0;bossClock=0;
     return;
   }
+  if(currentBossKind==='hydra'){
+    for(const child of boss.children)child.enabled=false;
+    hydraModel.enabled=true;hydraHeadGroups.forEach(h=>{h.root.enabled=true;h.hp=2;h.maxHp=2;h.root.setLocalEulerAngles(0,0,0);h.root.setLocalPosition((h.index-2)*.48,2.55,.56);});
+    bossHP=10;cerberusAttackHead=0;cerberusAttackCount=0;cerberusEntering=true;cerberusEnterTime=0;cerberusTransforming=false;clearBossAttackMarker();
+    bossHudName.textContent='HYDRA // RAIZ PRIMORDIAL';bossPhaseLabel.textContent='FASE 01 // CINCO CABEÇAS ATIVAS';
+    bossArmorStatus.textContent='GARGANTAS EXPOSTAS DURANTE A RECUPERAÇÃO — FRAQUEZA: FOGO';bossArmorStatus.style.color='#8fe87c';
+    bossHealthFill.style.width='100%';bossHealthText.textContent='10 / 10';bossHud.style.display='block';
+    boss.setPosition(0,-1.35,-16);boss.setLocalScale(1,1,1);bossPhase='idle';bossPhaseTime=0;bossClock=0;
+    return;
+  }
   for(const child of boss.children)child.enabled=true;
-  cerberusModel.enabled=false;
+  cerberusModel.enabled=false;hydraModel.enabled=false;
   bossHudName.textContent='TITAN-01';bossPhaseLabel.textContent='FASE 01 // BLINDAGEM ATIVA';
   bossHud.style.display='block'; bossHealthFill.style.width='100%'; bossHealthText.textContent='14 / 14';
   boss.setPosition(0, 0, -16);
