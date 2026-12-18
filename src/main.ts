@@ -1,4 +1,5 @@
 import * as pc from 'playcanvas';
+import { cloudConfigured, createAccount, signIn, signOut, getCloudSession, onCloudAuthChange, loadCloudProgress, saveCloudProgress, submitCloudScore, loadCloudLeaderboard } from './cloud';
 import { clampFrameDelta, countRemainingThreats, calculateRunGold, nextStageNumber, applyBossDamage, isThreatStalled, normalizeBossProgress, bossForStage, normalizeAchievements, type BossId } from './gameRules';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
@@ -60,6 +61,17 @@ const closeAchievements=document.querySelector<HTMLButtonElement>('#closeAchieve
 const bossRelicStatus=document.querySelector<HTMLDivElement>('#bossRelicStatus')!;
 const stageClearSummary=document.querySelector<HTMLParagraphElement>('#stageClearSummary')!;
 const stageClearReward=document.querySelector<HTMLParagraphElement>('#stageClearReward')!;
+const accountStatus=document.querySelector<HTMLDivElement>('#accountStatus')!;
+const accountNickname=document.querySelector<HTMLInputElement>('#accountNickname')!;
+const accountEmail=document.querySelector<HTMLInputElement>('#accountEmail')!;
+const accountPassword=document.querySelector<HTMLInputElement>('#accountPassword')!;
+const accountSignIn=document.querySelector<HTMLButtonElement>('#accountSignIn')!;
+const accountSignUp=document.querySelector<HTMLButtonElement>('#accountSignUp')!;
+const accountSignOut=document.querySelector<HTMLButtonElement>('#accountSignOut')!;
+const leaderboardButton=document.querySelector<HTMLButtonElement>('#leaderboardButton')!;
+const leaderboardPanel=document.querySelector<HTMLDivElement>('#leaderboardPanel')!;
+const leaderboardList=document.querySelector<HTMLDivElement>('#leaderboardList')!;
+const closeLeaderboard=document.querySelector<HTMLButtonElement>('#closeLeaderboard')!;
 
 
 const app = new pc.Application(canvas, {
@@ -1196,8 +1208,64 @@ function renderAmmoRack(eject = false) {
     ammoRack.appendChild(spent);
   }
 }
-function persistWallet(){localStorage.setItem('deadzoneGold',String(walletGold));localStorage.setItem('deadzoneDiamonds',String(diamonds));}
-function persistBossProgress(){localStorage.setItem('deadzoneBossProgress',JSON.stringify(bossProgress));}
+
+const cloudProgressKeys=['deadzoneStage','deadzoneGold','deadzoneDiamonds','deadzoneLifetimeKills','deadzoneLifetimeDiamonds','deadzoneFirstBoss','deadzoneFirstBossStage','deadzoneOwnedPistols','deadzoneOwnedOutfits','deadzoneEquippedPistol','deadzoneEquippedOutfit','deadzoneReloadMode','deadzoneCoverMode','deadzoneSensitivity','deadzoneBossProgress','deadzoneAchievements'];
+let cloudSignedIn=false,cloudSyncReady=false,cloudSaveTimer:number|undefined;
+function localProgressSnapshot():Record<string,string>{const data:Record<string,string>={};for(const key of cloudProgressKeys){const value=localStorage.getItem(key);if(value!==null)data[key]=value;}return data;}
+function scheduleCloudSave(){
+ if(!cloudConfigured||!cloudSignedIn||!cloudSyncReady)return;
+ if(cloudSaveTimer!==undefined)window.clearTimeout(cloudSaveTimer);
+ cloudSaveTimer=window.setTimeout(()=>{void saveCloudProgress(localProgressSnapshot()).then(()=>{accountStatus.textContent='CONECTADO — progresso sincronizado com a nuvem.';}).catch(error=>{accountStatus.textContent='ERRO AO SALVAR NA NUVEM: '+(error instanceof Error?error.message:'falha desconhecida');});},900);
+}
+async function handleCloudSession(session:{user:{email?:string;user_metadata?:Record<string,unknown>} }|null){
+ cloudSignedIn=Boolean(session);
+ accountSignIn.hidden=cloudSignedIn;accountSignUp.hidden=cloudSignedIn;accountSignOut.hidden=!cloudSignedIn;
+ accountEmail.disabled=cloudSignedIn;accountPassword.disabled=cloudSignedIn;accountNickname.disabled=cloudSignedIn;
+ leaderboardButton.disabled=!cloudSignedIn;
+ if(!session){cloudSyncReady=false;accountStatus.textContent=cloudConfigured?'NÃO CONECTADO — entre ou crie uma conta.':'MODO LOCAL — configure Supabase para ativar contas e ranking.';return;}
+ const nickname=String(session.user.user_metadata?.nickname??session.user.email?.split('@')[0]??'PLAYER');
+ accountStatus.textContent='CONECTADO COMO '+nickname.toUpperCase()+' — sincronizando...';
+ try{
+  const cloudSave=await loadCloudProgress();
+  if(cloudSave&&Object.keys(cloudSave).length){
+   let changed=false;for(const [key,value] of Object.entries(cloudSave)){if(localStorage.getItem(key)!==value){localStorage.setItem(key,value);changed=true;}}
+   cloudSyncReady=true;
+   if(changed){accountStatus.textContent='PROGRESSO DA NUVEM RESTAURADO.';window.location.reload();return;}
+  }else{await saveCloudProgress(localProgressSnapshot());}
+  cloudSyncReady=true;accountStatus.textContent='CONECTADO — progresso sincronizado com a nuvem.';
+ }catch(error){cloudSyncReady=false;accountStatus.textContent='FALHA NA SINCRONIZAÇÃO: '+(error instanceof Error?error.message:'erro desconhecido');}
+}
+async function initializeCloudAccount(){
+ accountSignIn.disabled=!cloudConfigured;accountSignUp.disabled=!cloudConfigured;leaderboardButton.disabled=true;
+ if(!cloudConfigured){accountStatus.textContent='MODO LOCAL — configure VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY para ativar login e ranking.';return;}
+ try{await handleCloudSession(await getCloudSession());}catch(error){accountStatus.textContent='ERRO DE AUTENTICAÇÃO: '+(error instanceof Error?error.message:'falha desconhecida');}
+ onCloudAuthChange(session=>{void handleCloudSession(session);});
+}
+async function renderCloudLeaderboard(){
+ leaderboardList.replaceChildren();
+ try{
+  const entries=await loadCloudLeaderboard();
+  if(!entries.length){leaderboardList.textContent='AINDA NÃO HÁ PONTUAÇÕES PUBLICADAS.';}
+  entries.forEach((entry,index)=>{
+   const row=document.createElement('div');row.className='leaderboard-row';
+   const rank=document.createElement('strong');rank.textContent=String(index+1).padStart(2,'0');
+   const player=document.createElement('span');player.textContent=entry.nickname+' · ESTÁGIO '+entry.stage+' · '+entry.kills+' ELIMS';
+   const points=document.createElement('strong');points.textContent=entry.score.toLocaleString('pt-BR');
+   row.append(rank,player,points);leaderboardList.appendChild(row);
+  });
+ }catch(error){leaderboardList.textContent='NÃO FOI POSSÍVEL CARREGAR O RANKING: '+(error instanceof Error?error.message:'erro desconhecido');}
+ leaderboardPanel.style.display='grid';
+}
+accountSignUp.addEventListener('click',async()=>{try{await createAccount(accountEmail.value,accountPassword.value,accountNickname.value);accountStatus.textContent='CONTA CRIADA. Verifique seu e-mail para confirmar o cadastro, se solicitado.';}catch(error){accountStatus.textContent='CADASTRO NÃO CONCLUÍDO: '+(error instanceof Error?error.message:'erro desconhecido');}});
+accountSignIn.addEventListener('click',async()=>{try{await signIn(accountEmail.value,accountPassword.value);accountStatus.textContent='LOGIN ACEITO — sincronizando progresso...';}catch(error){accountStatus.textContent='LOGIN NÃO CONCLUÍDO: '+(error instanceof Error?error.message:'erro desconhecido');}});
+accountSignOut.addEventListener('click',async()=>{try{await signOut();cloudSyncReady=false;}catch(error){accountStatus.textContent='ERRO AO SAIR: '+(error instanceof Error?error.message:'erro desconhecido');}});
+leaderboardButton.addEventListener('click',()=>void renderCloudLeaderboard());
+closeLeaderboard.addEventListener('click',()=>{leaderboardPanel.style.display='none';});
+leaderboardPanel.addEventListener('click',event=>{if(event.target===leaderboardPanel)leaderboardPanel.style.display='none';});
+void initializeCloudAccount();
+
+function persistWallet(){localStorage.setItem('deadzoneGold',String(walletGold));localStorage.setItem('deadzoneDiamonds',String(diamonds));scheduleCloudSave();}
+function persistBossProgress(){localStorage.setItem('deadzoneBossProgress',JSON.stringify(bossProgress));scheduleCloudSave();}
 const achievementCatalog:{id:string;title:string;description:string}[]=[
  {id:'first_blood',title:'PRIMEIRO SANGUE',description:'Elimine seu primeiro inimigo.'},
  {id:'headshot',title:'PRECISÃO CIRÚRGICA',description:'Consiga seu primeiro headshot.'},
@@ -1209,7 +1277,7 @@ const achievementCatalog:{id:string;title:string;description:string}[]=[
  {id:'boss_collector',title:'DOSSIÊ COMPLETO',description:'Derrote todos os chefes disponíveis.'},
  {id:'five_stages',title:'VETERANO DA ZONA',description:'Alcance o quinto estágio.'}
 ];
-function persistAchievements(){localStorage.setItem('deadzoneAchievements',JSON.stringify(achievementProgress));}
+function persistAchievements(){localStorage.setItem('deadzoneAchievements',JSON.stringify(achievementProgress));scheduleCloudSave();}
 function recordEnemyElimination(headshot:boolean){
  lifetimeKills++;localStorage.setItem('deadzoneLifetimeKills',String(lifetimeKills));
  if(lifetimeKills===1)awardAchievement('first_blood');
@@ -1307,7 +1375,7 @@ function beginNextStage(){
  sessionStorage.setItem('deadzoneAutoNextStage','1');
  window.location.reload();
 }
-function awardRunGold(){if(runFinished)return;runFinished=true;const earned=calculateRunGold(score,bonusRunGold);walletGold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;}
+function awardRunGold(){if(runFinished)return;runFinished=true;const earned=calculateRunGold(score,bonusRunGold);walletGold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;scheduleCloudSave();if(cloudSignedIn&&!developerTestMode){const stage=Math.max(1,Number(localStorage.getItem('deadzoneStage')||'1')||1);void submitCloudScore(score,stage,eliminated,crypto.randomUUID()).then(()=>{accountStatus.textContent='PONTUAÇÃO ENVIADA AO RANKING GLOBAL.';}).catch(error=>{accountStatus.textContent='PONTUAÇÃO NÃO ENVIADA: '+(error instanceof Error?error.message:'erro desconhecido');});}}
 let buffFocusIndex=0;
 function selectBuffFocus(index:number){
  const buttons=Array.from(buffChoices.querySelectorAll<HTMLButtonElement>('button'));
