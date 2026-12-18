@@ -1502,6 +1502,7 @@ app.on('update', (dt: number) => {
     showBuffSelection(0,()=>{runBuffs.add('segment0-picked');waitingForRoute=true;routePlaques.forEach(p=>p.entity.enabled=true);message.textContent='ATIRE NA PLACA VERDE: ROTA CURTA | DOURADA: ROTA LONGA';});
   }
   if (active && !railMoving && currentGroup === 1 && !bossActive && !bossBriefingShown && !runBuffs.has('segment1-picked') &&
+      targets.filter(t => t.civilian && t.group === 1).every(t => !t.alive || t.civilianExited) &&
       targets.filter(t => t.group === 1 && (t.routeAffinity==='both'||t.routeAffinity===selectedRoute) && !t.civilian).every(t => !t.alive)) {
     showBuffSelection(1,()=>{runBuffs.add('segment1-picked');completeMedicRescue();showBossBriefing();});
   }
