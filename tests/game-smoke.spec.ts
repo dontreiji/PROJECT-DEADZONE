@@ -106,3 +106,28 @@ test('Cerberus tem briefing próprio e muda para a segunda fase ao perder uma ca
   await expect(page.locator('#bossHealthText')).toHaveText('12 / 12');
   await expect(page.locator('#bossArmorStatus')).toContainText('DUAS CABEÇAS');
 });
+
+
+test('boss defeat unlocks first-clear relic, first-boss selection and achievements', async ({ page }) => {
+  await page.goto('/PROJECT-DEADZONE/');
+  await expect(page.locator('#bossFirstChoice')).toBeDisabled();
+  await page.getByRole('button', { name: /ACHIEVEMENTS/ }).click();
+  await expect(page.locator('#achievementPanel')).toBeVisible();
+  await expect(page.locator('.achievement-entry')).toHaveCount(9);
+  await page.locator('#closeAchievements').click();
+
+  await page.evaluate(() => {
+    const api = (window as Window & { __DEADZONE_TEST__?: { completeBossForTest: (kind:'cerberus'|'titan') => void } }).__DEADZONE_TEST__;
+    if (!api) throw new Error('Boss progression test hook unavailable');
+    api.completeBossForTest('titan');
+  });
+  await expect(page.locator('#bossFirstChoice')).toBeEnabled();
+  await expect(page.locator('#bossFirstChoice')).toHaveValue('titan');
+  await expect(page.locator('#bossRelicStatus')).toContainText('REATOR DE EMERGÊNCIA');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('deadzoneBossProgress') || '{}').abilities)).toContain('titan_reactor');
+  await page.getByRole('button', { name: /ACHIEVEMENTS/ }).click();
+  await expect(page.locator('.achievement-entry.unlocked')).toContainText('QUEDA DO COLOSSO');
+  await page.reload();
+  await expect(page.locator('#bossFirstChoice')).toHaveValue('titan');
+  await expect(page.locator('#bossRelicStatus')).toContainText('REATOR DE EMERGÊNCIA');
+});
