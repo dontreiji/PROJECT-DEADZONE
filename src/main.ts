@@ -5,6 +5,8 @@ const stats = document.querySelector<HTMLDivElement>('#stats')!;
 const message = document.querySelector<HTMLDivElement>('#message')!;
 const intro = document.querySelector<HTMLDivElement>('#intro')!;
 const startButton = document.querySelector<HTMLButtonElement>('#start')!;
+const vrButton = document.querySelector<HTMLButtonElement>('#vr')!;
+const vrNotice = document.querySelector<HTMLParagraphElement>('#vrNotice')!;
 const coverButton = document.querySelector<HTMLButtonElement>('#cover')!;
 const reloadButton = document.querySelector<HTMLButtonElement>('#reload')!;
 
@@ -145,6 +147,7 @@ window.addEventListener('keydown', (event) => {
 });
 coverButton.addEventListener('click', toggleCover);
 reloadButton.addEventListener('click', reload);
+vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
 startButton.addEventListener('click', () => { active = true; intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
