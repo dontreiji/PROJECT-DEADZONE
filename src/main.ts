@@ -25,6 +25,7 @@ const bossWarningOverlay = document.querySelector<HTMLDivElement>('#bossWarningO
 const bossHud = document.querySelector<HTMLDivElement>('#bossHud')!;
 const bossHealthFill = document.querySelector<HTMLDivElement>('#bossHealthFill')!;
 const bossHealthText = document.querySelector<HTMLSpanElement>('#bossHealthText')!;
+const bossArmorStatus = document.querySelector<HTMLDivElement>('#bossArmorStatus')!;
 const playerPortrait = document.querySelector<HTMLDivElement>('#playerPortrait')!;
 const pistolSkinArt = document.querySelector<HTMLDivElement>('#pistolSkinArt')!;
 const currencyHud = document.querySelector<HTMLDivElement>('#currencyHud')!;
@@ -622,6 +623,8 @@ let bossPhaseTime = 0, bossChargeFrom = new pc.Vec3(0, 0, -16), bossChargeTo = n
 const bossArms: pc.Entity[] = [];
 const bossLegs: pc.Entity[] = [];
 let bossCoreShield!: pc.Entity;
+const bossArmorDamaged = material(new pc.Color(0.34,0.22,0.16),0.82,0.48);
+const bossArmorPlates: {entity:pc.Entity;hp:number;maxHp:number;label:string;radius:number}[] = [];
 const boss = new pc.Entity('TITAN-01');
 boss.enabled = false;
 app.root.addChild(boss);
@@ -646,6 +649,25 @@ bossCoreShield.addComponent('render', { type: 'box', material: bossArmor });
 bossCoreShield.setLocalScale(0.72, 0.66, 0.18);
 bossCoreShield.setLocalPosition(0, 1.95, 0.78);
 boss.addChild(bossCoreShield);
+function addBossArmorPlate(label:string,position:pc.Vec3,scale:pc.Vec3,radius:number){
+ const plate=new pc.Entity('TITAN armor plate — '+label);
+ plate.addComponent('render',{type:'box',material:bossArmor});
+ plate.setLocalPosition(position);plate.setLocalScale(scale);boss.addChild(plate);
+ bossArmorPlates.push({entity:plate,hp:2,maxHp:2,label,radius});
+}
+addBossArmorPlate('peitoral superior',new pc.Vec3(0,2.38,.51),new pc.Vec3(1.22,.48,.18),.56);
+addBossArmorPlate('abdômen',new pc.Vec3(0,1.63,.51),new pc.Vec3(1.08,.42,.18),.5);
+addBossArmorPlate('ombro esquerdo',new pc.Vec3(-1.08,2.43,.42),new pc.Vec3(.76,.68,.5),.5);
+addBossArmorPlate('ombro direito',new pc.Vec3(1.08,2.43,.42),new pc.Vec3(.76,.68,.5),.5);
+function resetBossArmor(){
+ for(const plate of bossArmorPlates){plate.hp=plate.maxHp;plate.entity.enabled=true;if(plate.entity.render)plate.entity.render.material=bossArmor;}
+ updateBossArmorStatus();
+}
+function updateBossArmorStatus(){
+ const remaining=bossArmorPlates.filter(p=>p.hp>0).length;
+ bossArmorStatus.textContent=remaining?('ARMADURA EXTERNA: '+remaining+' / '+bossArmorPlates.length+' PLACAS'):'ARMADURA ROMPIDA — NÚCLEO EXPOSTO NAS JANELAS DE ATAQUE';
+ bossArmorStatus.style.color=remaining?'#ffd27a':'#ff6262';
+}
 const bossBody = new pc.Entity('TITAN-01 armored torso');
 bossBody.addComponent('render', { type: 'box', material: bossArmor });
 bossBody.setLocalScale(1.65, 2.05, 0.9);
@@ -694,6 +716,33 @@ async function showBossBriefing() {
   bossBriefing.style.display = 'grid';
   message.textContent = 'BRIEFING TÁTICO — TITAN-01';
 }
+
+function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
+ if(!bossActive||!boss.enabled||bossPhase!=='vulnerable')return false;
+ const remaining=bossArmorPlates.filter(p=>p.hp>0);
+ if(remaining.length){
+  let chosen:typeof bossArmorPlates[number]|null=null,nearest=Infinity;
+  for(const plate of remaining){const distance=raySphereEntry(origin,direction,plate.entity.getPosition(),plate.radius);if(distance!==null&&distance<nearest){nearest=distance;chosen=plate;}}
+  if(!chosen)return false;
+  chosen.hp=Math.max(0,chosen.hp-baseDamage);
+  if(chosen.hp===0){chosen.entity.enabled=false;spawnMuzzleFlash(chosen.entity.getPosition());message.textContent='BLINDAGEM DESTRUÍDA: '+chosen.label.toUpperCase()+' — PLACA DESTACADA!';}
+  else{if(chosen.entity.render)chosen.entity.render.material=bossArmorDamaged;message.textContent='BLINDAGEM TRINCADA: '+chosen.label.toUpperCase()+' — '+chosen.hp+'/'+chosen.maxHp;}
+  updateBossArmorStatus();updateHud();return true;
+ }
+ if(!bossCoreGlow.enabled)return false;
+ const coreDistance=raySphereEntry(origin,direction,bossCoreGlow.getPosition(),.31);
+ if(coreDistance===null)return false;
+ bossHP=applyBossDamage(bossHP,baseDamage*bossDamage,bossPhase);
+ bossHealthFill.style.width=(Math.max(0,bossHP/14)*100)+'%';
+ bossHealthText.textContent=bossHP+' / 14';
+ const hitScore=350*scoreMultiplier;score+=hitScore;
+ bossCoreGlow.setLocalScale(.58,.58,.3);
+ message.textContent='NÚCLEO EXPOSTO ATINGIDO! TITAN-01: '+bossHP+'/14 · +'+hitScore;
+ updateHud();
+ if(bossHP<=0){bossActive=false;boss.enabled=false;active=false;bossHud.style.display='none';score+=2500;awardRunGold();message.textContent='TITAN-01 DESTRUÍDO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: '+score;showStageClear();}
+ return true;
+}
+
 function startBoss() {
   if (bossActive) return;
   bossMusicMode = false; bossActive = true; boss.enabled = true; bossHP = 14;
@@ -701,7 +750,7 @@ function startBoss() {
   boss.setPosition(0, 0, -16);
   bossPhase = 'idle'; bossPhaseTime = 0; bossAttackClock = 1.6;
   bossClock = 0; bossAttackPhase = 0;
-  bossCoreGlow.enabled = false; bossCoreShield.enabled = true;
+  bossCoreGlow.enabled = false; bossCoreShield.enabled = true; resetBossArmor();
   boss.setPosition(0, 0, -16);
   bossArms.forEach(a => a.setLocalEulerAngles(0, 0, 0));
   bossLegs.forEach(l => l.setLocalEulerAngles(0, 0, 0));
@@ -1223,8 +1272,8 @@ function shoot() {
     }
     const hits=Array.from(hitMap.entries()).sort((a,b)=>a[1].distance-b[1].distance);spawnTracer(playerShotStart,playerShotStart.clone().add(direction.clone().mulScalar(weapon==='sniper'?38:24)),playerTracerMat,weapon==='sniper'?0.012:0.028,0.12);
     for(const [t,h] of hits){if(!t.alive)continue;if(t.hp>1){t.hp--;continue;}t.alive=false;t.deathTime=0;t.headshot=h.zone==='head';t.deathVelocity=new pc.Vec3((Math.random()-.5)*1.25,1.35,-.45);t.deathAngularVelocity=new pc.Vec3(-25+Math.random()*50,(Math.random()-.5)*45,(Math.random()<.5?-1:1)*165);t.jointPose=t.joints.map((_,i)=>i%4===0?-42:i%4===1?-62:i%4===2?24:58);t.jointVelocity=t.joints.map(()=>0);const base=t.elite?200:100,reflex=Math.round(200*Math.max(0,1-(performance.now()/1000-t.spawnTime)/5));score+=Math.round(((t.headshot?base*2.5:base)+reflex+Math.round(150*Math.max(0,1-h.error/.035)))*scoreMultiplier);eliminated++;}
-    if(weapon==='sniper'&&bossActive&&boss.enabled&&bossPhase==='vulnerable'&&bossCoreGlow.enabled){const v=bossCoreGlow.getPosition().clone().sub(playerShotStart);if(v.normalize().dot(direction)>.95){bossHP=Math.max(0,bossHP-4*bossDamage);bossHealthFill.style.width=(bossHP/14*100)+'%';bossHealthText.textContent=bossHP+' / 14';if(bossHP<=0){bossActive=false;boss.enabled=false;score+=2500;showStageClear();}}}
-    message.textContent=weapon==='sniper'?'SNIPER: '+hits.length+' ALVO(S) PERFURADO(S)':'SHOTGUN: '+hits.length+' ALVO(S) ATINGIDO(S)';
+    const bossHit=bossActive&&boss.enabled?applyBossShot(playerShotStart,direction,weapon==='sniper'?4:2):false;
+    if(!bossHit)message.textContent=weapon==='sniper'?'SNIPER: '+hits.length+' ALVO(S) PERFURADO(S)':'SHOTGUN: '+hits.length+' ALVO(S) ATINGIDO(S)';
     if((weapon==='sniper'&&sniperAmmo===0)||(weapon==='shotgun'&&shotgunAmmo===0)){setRunWeapon('pistol');message.textContent+=' — VOLTANDO À PISTOLA';}updateHud();return;
   }
   let playerShotEnd = playerShotStart.clone().add(direction.clone().mulScalar(38));
@@ -1304,30 +1353,12 @@ function shoot() {
   for (const t of targets) { if(!t.civilian||!t.alive||!t.entity.enabled) continue; const d=raySphereEntry(playerShotStart,direction,t.torso.getPosition(),.19); if(d!==null&&d<medicDist){medic=t;medicDist=d;} }
   if(medic&&medicDist<bestDistance){ medic.alive=false; medic.deathTime=0; medic.deathVelocity=new pc.Vec3((Math.random()-.5)*.38,.22,-.08); medic.deathAngularVelocity=new pc.Vec3(0,0,0); medic.jointPose=medic.joints.map((_,i)=>i===0?-58:i===1?-82:i===2?24:i===3?18:i%2===0?48:-32); medic.jointVelocity=medic.joints.map(()=>0); lives=Math.max(0,lives-1); message.textContent='REFÉM ATINGIDO! KIT DE CURA PERDIDO · -1 VIDA'; if(lives<=0){message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;showRunEnd();} updateHud(); return; }
   if (bossActive && boss.enabled) {
-    const weakPos = bossCoreGlow.getPosition();
-    const bodyPos = bossBody.getPosition();
-    const weakVec = weakPos.clone().sub(camera.getPosition());
-    const weakAlign = weakVec.normalize().dot(direction);
-    const bodyVec = bodyPos.clone().sub(camera.getPosition());
-    const bodyAlign = bodyVec.normalize().dot(direction);
-    if (weakAlign > 0.986 && bossPhase === 'vulnerable') {
-      bossHP = applyBossDamage(bossHP,bossDamage,bossPhase);
-      bossHealthFill.style.width = `${Math.max(0,bossHP/14)*100}%`; bossHealthText.textContent = `${bossHP} / 14`;
-      const hitScore = 350 * scoreMultiplier;
-      score += hitScore;
-      bossCoreGlow.setLocalScale(0.58, 0.58, 0.3);
-      message.textContent = `NÚCLEO EXPOSTO ATINGIDO! TITAN-01: ${bossHP}/14 · +${hitScore}`;
-      updateHud();
-      if (bossHP <= 0) {
-        bossActive = false; boss.enabled = false; active = false; bossHud.style.display = 'none';
-        score += 2500; awardRunGold();
-        message.textContent = 'TITAN-01 DESTRUÍDO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: ' + score;
-        showStageClear();
-      }
-      return;
-    }
-    if (bodyAlign > 0.972) {
-      message.textContent = bossPhase === 'vulnerable' ? 'MIRE NO NÚCLEO VERMELHO!' : 'BLINDAGEM FECHADA — AGUARDE A JANELA DE VULNERABILIDADE!';
+    if(applyBossShot(playerShotStart,direction,1))return;
+    const bodyVec=bossBody.getPosition().clone().sub(camera.getPosition());
+    const bodyAlign=bodyVec.normalize().dot(direction);
+    if(bodyAlign>0.972){
+      const armorRemaining=bossArmorPlates.some(p=>p.hp>0);
+      message.textContent=bossPhase!=='vulnerable'?'BLINDAGEM FECHADA — AGUARDE A JANELA DE ATAQUE!':armorRemaining?'MIRE NAS PLACAS DE ARMADURA DESTACADAS!':'MIRE NO NÚCLEO VERMELHO!';
       return;
     }
   }
@@ -1529,8 +1560,9 @@ app.on('update', (dt: number) => {
       bossLegs.forEach(l => l.setLocalEulerAngles(0, 0, 0));
       if (bossPhaseTime >= 0.55) {
         bossPhase = 'vulnerable'; bossPhaseTime = 0;
-        bossCoreShield.enabled = false; bossCoreGlow.enabled = true;
-        message.textContent = 'TITAN-01 EXPOSTO! ATAQUE O NÚCLEO VERMELHO!';
+        const armorRemaining=bossArmorPlates.some(p=>p.hp>0);
+        bossCoreShield.enabled = armorRemaining; bossCoreGlow.enabled = !armorRemaining;
+        message.textContent = armorRemaining?'JANELA DE ATAQUE! DESTRUA AS PLACAS DE ARMADURA!':'TITAN-01 EXPOSTO! ATAQUE O NÚCLEO VERMELHO!';
       }
     } else if (bossPhase === 'vulnerable') {
       const pulse = 1 + Math.sin(bossClock * 13) * 0.12;
