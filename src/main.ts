@@ -704,7 +704,7 @@ musicToggle.addEventListener('click', async () => {
   musicEnabled = !musicEnabled;
   localStorage.setItem('deadzoneMusicEnabled', String(musicEnabled));
   syncMusicButton();
-shopButton.addEventListener('click',openShop);closeShop.addEventListener('click',closeShopPanel);updateCosmeticHud();
+shopButton.addEventListener('click',openShop);document.querySelector<HTMLButtonElement>('#menuShopButton')!.addEventListener('click',openShop);closeShop.addEventListener('click',closeShopPanel);updateCosmeticHud();
   if (musicEnabled) await startProceduralMusic(); else setMusicLevel();
 });
 musicVolume.addEventListener('input', () => {
