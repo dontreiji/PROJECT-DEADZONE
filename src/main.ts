@@ -89,6 +89,7 @@ type Target = {
   joints: pc.Entity[]; deathTime: number; headshot: boolean; group: number; spawnTime: number;
   spawnFrom: pc.Vec3; spawnTo: pc.Vec3; spawnWait: number; spawnElapsed: number; spawning: boolean;
   weapon: pc.Entity; rightShoulder: pc.Entity; rightElbow: pc.Entity;
+  deathVelocity: pc.Vec3; deathAngularVelocity: pc.Vec3; jointPose: number[]; jointVelocity: number[];
 };
 const targets: Target[] = [];
 function makeLimb(parent: pc.Entity, name: string, y: number, length: number, mat: pc.StandardMaterial, width = 0.16) {
@@ -141,7 +142,8 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
   }
   const group = z > -9 ? 0 : 1;
   root.enabled = group === 0;
-  targets.push({ entity: root, alive: true, elite, civilian, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false, weapon, rightShoulder, rightElbow });
+  targets.push({ entity: root, alive: true, elite, civilian, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false, weapon, rightShoulder, rightElbow,
+    deathVelocity: new pc.Vec3(), deathAngularVelocity: new pc.Vec3(), jointPose: [], jointVelocity: [] });
 }
 makeTarget(-2.1, 0, -3.8);
 makeTarget(1.8, 0, -5.2);
@@ -204,14 +206,19 @@ function clearLockWarning(target: Target) {
   if (marker) marker.remove();
   lockWarnings.delete(target);
 }
+let recoilPitch = 0, recoilYaw = 0, recoilRoll = 0;
 function playPlayerShotFeedback() {
+  // Recoil is applied to camera orientation, never to camera height: cover remains visually distinct.
+  recoilPitch = Math.min(2.0, recoilPitch + 1.05);
+  recoilYaw += (Math.random() - 0.5) * 0.18;
+  recoilRoll += (Math.random() - 0.5) * 0.42;
   appElement.classList.remove('recoil');
   muzzleFlashOverlay.classList.remove('flash');
   void appElement.offsetWidth;
   appElement.classList.add('recoil');
   muzzleFlashOverlay.classList.add('flash');
-  window.setTimeout(() => appElement.classList.remove('recoil'), 140);
-  window.setTimeout(() => muzzleFlashOverlay.classList.remove('flash'), 130);
+  window.setTimeout(() => appElement.classList.remove('recoil'), 100);
+  window.setTimeout(() => muzzleFlashOverlay.classList.remove('flash'), 105);
 }
 for (const target of targets) {
   if (target.civilian) continue;
@@ -781,6 +788,16 @@ function shoot() {
   }
   if (best && bestZone) {
     best.alive = false; best.deathTime = 0; best.headshot = bestZone === 'head';
+    const fallSide = Math.random() < 0.5 ? -1 : 1;
+    best.deathVelocity = new pc.Vec3((Math.random() - 0.5) * 1.25, 1.25 + Math.random() * 0.75, -0.35 - Math.random() * 0.45);
+    best.deathAngularVelocity = new pc.Vec3(-28 + Math.random() * 56, (Math.random() - 0.5) * 55, fallSide * (best.headshot ? 245 : 185));
+    best.jointPose = best.joints.map((_, i) => {
+      const segment = i % 4;
+      const side = i < 4 ? -1 : 1;
+      const basePose = segment === 0 ? -42 : segment === 1 ? -62 : segment === 2 ? 24 : 58;
+      return basePose + (Math.random() - 0.5) * 26 + (segment === 0 || segment === 2 ? side * 12 : 0);
+    });
+    best.jointVelocity = best.joints.map(() => (Math.random() - 0.5) * 35);
     const base = best.elite ? 200 : 100;
     const elapsed = Math.max(0, performance.now() / 1000 - best.spawnTime);
     const reflexBonus = Math.round(200 * Math.max(0, 1 - elapsed / 5));
@@ -909,6 +926,10 @@ app.on('update', (dt: number) => {
       combatEffects.splice(i, 1);
     }
   }
+  // Smooth, compact weapon recoil: a short upward kick with slight lateral/roll variation.
+  const recoilDecay = Math.exp(-dt * 13.5);
+  recoilPitch *= recoilDecay; recoilYaw *= recoilDecay; recoilRoll *= recoilDecay;
+  camera.setEulerAngles(pitch - recoilPitch, yaw + recoilYaw, recoilRoll);
   if (active && railMoving) {
     railProgress = Math.min(1, railProgress + dt / railDuration);
     const eased = railProgress * railProgress * (3 - 2 * railProgress);
@@ -1041,15 +1062,38 @@ app.on('update', (dt: number) => {
     }
     if (target.alive || !target.entity.enabled) { if (!target.alive) clearLockWarning(target); continue; }
     target.deathTime += dt;
-    const t = Math.min(target.deathTime, 1.15);
-    const fall = target.headshot ? 1 : 0.72;
-    const pos = target.entity.getLocalPosition();
-    target.entity.setLocalPosition(pos.x, Math.max(-0.15, -0.42 * t * t), pos.z);
-    target.entity.setLocalEulerAngles(fall * 78 * Math.min(t * 1.8, 1), 0, Math.sin(t * 8) * 7 * (1 - Math.min(t, 1)));
+    const pos = target.entity.getPosition().clone();
+    target.deathVelocity.y -= 9.8 * dt;
+    pos.add(target.deathVelocity.clone().mulScalar(dt));
+    if (pos.y < 0) {
+      pos.y = 0;
+      if (target.deathVelocity.y < 0) target.deathVelocity.y = -target.deathVelocity.y * 0.12;
+      target.deathVelocity.x *= Math.pow(0.16, dt);
+      target.deathVelocity.z *= Math.pow(0.16, dt);
+      target.deathAngularVelocity.mulScalar(Math.pow(0.28, dt));
+    }
+    target.entity.setPosition(pos);
+    const rotation = target.entity.getEulerAngles().clone();
+    rotation.x += target.deathAngularVelocity.x * dt;
+    rotation.y += target.deathAngularVelocity.y * dt;
+    rotation.z += target.deathAngularVelocity.z * dt;
+    target.deathAngularVelocity.mulScalar(Math.exp(-dt * (pos.y <= 0.001 ? 3.8 : 0.72)));
+    target.entity.setEulerAngles(rotation);
+    // Spring-damped joints preserve articulation while limbs swing, collide with their limits,
+    // and settle into a varied pose instead of snapping to a fixed death animation.
     target.joints.forEach((joint, i) => {
-      const side = i % 2 === 0 ? 1 : -1;
-      const swing = Math.min(t * 2.8, 1);
-      joint.setLocalEulerAngles((i % 3 === 0 ? 65 : -35) * swing, 0, side * (i % 2 === 0 ? 48 : -55) * swing);
+      const current = joint.getLocalEulerAngles();
+      const velocity = target.jointVelocity[i] || 0;
+      const pose = target.jointPose[i] || 0;
+      const acceleration = (pose - current.x) * 20 - velocity * 5.4;
+      const nextVelocity = velocity + acceleration * dt;
+      target.jointVelocity[i] = nextVelocity;
+      const nextX = pc.math.clamp(current.x + nextVelocity * dt, -105, 105);
+      const side = i < 4 ? -1 : 1;
+      const segment = i % 4;
+      const zPose = segment === 0 ? side * 24 : segment === 2 ? side * 12 : side * (segment === 1 ? -9 : 5);
+      const zError = zPose - current.z;
+      joint.setLocalEulerAngles(nextX, current.y * Math.max(0, 1 - dt * 4), current.z + zError * Math.min(1, dt * 5));
     });
   }
 });
