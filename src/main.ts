@@ -1671,8 +1671,7 @@ app.on('update', (dt: number) => {
               lives--;
               message.textContent = target.elite ? 'DISPARO DE ELITE — VOCÊ FOI ATINGIDO!' : 'DISPARO INIMIGO — VOCÊ FOI ATINGIDO!';
               if (lives <= 0) {
-                lives = 0; active = false; document.exitPointerLock?.();
-                message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score;
+                lives = 0; message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score; showRunEnd();
               }
               updateHud();
             } else {
