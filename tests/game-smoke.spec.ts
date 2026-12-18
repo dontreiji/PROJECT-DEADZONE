@@ -147,12 +147,14 @@ test('Hydra boss has five independent heads and an elemental fire weakness', asy
   await expect(page.locator('#bossHudName')).toContainText('HYDRA');
   await expect(page.locator('#bossHealthText')).toHaveText('10 / 10');
   await page.evaluate(() => {
-    const api = (window as Window & { __DEADZONE_TEST__?: { damageHydraHead: (index:number) => void } }).__DEADZONE_TEST__;
+    const api = (window as Window & { __DEADZONE_TEST__?: { damageHydraHead: (index:number) => void; grantElementAmmo: (element:'fire') => void } }).__DEADZONE_TEST__;
     if (!api) throw new Error('Hydra damage test hook unavailable');
-    api.damageHydraHead(0);
+    api.grantElementAmmo('fire');
     api.damageHydraHead(0);
   });
   await expect(page.locator('#bossArmorStatus')).toContainText('4 / 5');
+  await expect(page.locator('#bossHealthText')).toHaveText('7.75 / 10');
+  await expect(page.locator('#stats')).toContainText('INCENDIÁRIA ×3');
 });
 
 
