@@ -93,6 +93,17 @@
         h1{font-size:clamp(30px,6vw,56px);line-height:1;margin:0 0 12px;letter-spacing:3px}
     h1 span{color:#e94b4b}p{color:#b7c4ca;line-height:1.6}.sub{font-size:12px;letter-spacing:4px;color:#9aaab2}
     @media(max-width:600px){.top{padding:12px}.brand{font-size:14px}#controls{bottom:10px;gap:5px}button{padding:10px}#musicVolume{width:54px}#musicToggle{font-size:9px;padding:8px 6px}}
+
+    .modal-overlay{position:absolute;inset:0;z-index:80;display:none;place-items:center;background:radial-gradient(ellipse at center,#101b29f5,#02050bf8);padding:20px;cursor:default}
+    .modal-card{width:min(560px,94vw);padding:32px;border:1px solid #5ca8c5;background:linear-gradient(145deg,#101c2a,#050a12);box-shadow:0 0 45px #0a9dc455;text-align:center;color:#eef8ff}
+    .modal-kicker{font-size:11px;letter-spacing:3px;color:#71d7f0;font-weight:900}
+    .modal-card h2{font-size:clamp(28px,5vw,46px);letter-spacing:2px;margin:18px 0 8px;color:#fff;text-shadow:0 0 18px #46c9f2}
+    .modal-card p{color:#b9cbd8;line-height:1.6}
+    .modal-actions{display:grid;gap:10px;margin-top:24px}
+    .modal-card button{width:100%;padding:14px;border:1px solid #66c9e8;background:linear-gradient(90deg,#14516a,#167a91);color:white;font-weight:900;letter-spacing:1px;cursor:pointer}
+    .modal-card button.secondary{background:#151f2a;border-color:#647789}
+    .stage-clear{border-color:#ff6b48;box-shadow:0 0 60px #ff4c2755}
+    .stage-clear .modal-kicker{color:#ff9876}
   </style>
 </head>
 <body>
@@ -158,6 +169,15 @@
       <div class="boss-dossier-note">PONTO VULNERÁVEL: NÚCLEO VERMELHO NO TÓRAX — EXPOSTO SOMENTE APÓS A INVESTIDA.</div>
       <button id="acceptBossBriefing">ACEITAR MISSÃO // INICIAR COMBATE</button>
     </div>
+  </div>
+
+  <div id="runEndPanel" class="modal-overlay">
+    <section class="modal-card"><div class="modal-kicker">PROJECT: DEADZONE // RUN TERMINATED</div><h2 id="runEndTitle">FIM DE CORRIDA</h2><p id="runEndSummary">PONTUAÇÃO</p>
+      <div class="modal-actions"><button id="runAgainButton">NOVA CORRIDA</button><button id="runShopButton">ARSENAL / LOJA</button><button id="runMenuButton" class="secondary">VOLTAR AO MENU</button></div>
+    </section>
+  </div>
+  <div id="stagePanel" class="modal-overlay">
+    <section class="modal-card stage-clear"><div class="modal-kicker">AMEAÇA NEUTRALIZADA // OPERAÇÃO CONTINUA</div><h2>ESTÁGIO CONCLUÍDO</h2><p>TITAN-01 DESTRUÍDO. UMA NOVA ÁREA E UMA NOVA CORRIDA AGUARDAM.</p><button id="nextStageButton">INICIAR PRÓXIMO ESTÁGIO</button></section>
   </div>
   <div id="intro"><div id="panel"><div class="sub">PLAYCANVAS • BROWSER PROTOTYPE</div><h1>PROJECT:<br><span>DEADZONE</span></h1><p>Um FPS on-rails de sobrevivência. Elimine os hostis, preserve os civis e use cobertura para evitar disparos.</p><div class="mode-title">ESCOLHA O MODO DE JOGO</div><button id="menuShopButton" type="button">ARSENAL / LOJA</button><div class="mode-buttons"><button id="start">MOUSE / TECLADO</button><button id="vr" class="vr">MODO VR</button></div><div class="setting"><div class="setting-line"><label for="sensitivity">SENSIBILIDADE DO MOUSE</label><strong id="sensitivityValue">0,12</strong></div><input id="sensitivity" type="range" min="0.03" max="0.35" step="0.01" value="0.12"></div>
 <div class="setting"><label for="reloadMode">COMPORTAMENTO DA RECARGA</label><select id="reloadMode"><option value="manual">Manual — tecla R / botão</option><option value="auto">Automática ao entrar em cobertura</option></select></div>
