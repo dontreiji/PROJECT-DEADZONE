@@ -12,6 +12,7 @@ const sensitivityValue = document.querySelector<HTMLElement>('#sensitivityValue'
 const coverButton = document.querySelector<HTMLButtonElement>('#cover')!;
 const reloadButton = document.querySelector<HTMLButtonElement>('#reload')!;
 const reloadModeInput = document.querySelector<HTMLSelectElement>('#reloadMode')!;
+const coverModeInput = document.querySelector<HTMLSelectElement>('#coverMode')!;
 const ammoRack = document.querySelector<HTMLDivElement>('#ammoRack')!;
 const muzzleFlashOverlay = document.querySelector<HTMLDivElement>('#muzzleFlashOverlay')!;
 const appElement = document.querySelector<HTMLDivElement>('#app')!;
@@ -481,6 +482,13 @@ let waitingForRoute = false, railCurveX = 0;
 let selectedRoute: 'short' | 'long' = 'short';
 let longRouteRewardPending = false;
 let reloadMode: 'manual' | 'auto' = (localStorage.getItem('deadzoneReloadMode') as 'manual' | 'auto') || 'manual';
+let coverMode: 'toggle' | 'hold' = (localStorage.getItem('deadzoneCoverMode') as 'toggle' | 'hold') || 'toggle';
+let coverHeld = false;
+coverModeInput.value = coverMode;
+coverModeInput.addEventListener('change', () => {
+  coverMode = coverModeInput.value === 'hold' ? 'hold' : 'toggle';
+  localStorage.setItem('deadzoneCoverMode', coverMode);
+});
 reloadModeInput.value = reloadMode;
 reloadModeInput.addEventListener('change', () => {
   reloadMode = reloadModeInput.value === 'auto' ? 'auto' : 'manual';
@@ -515,15 +523,31 @@ function renderAmmoRack(eject = false) {
 function updateHud() {
   renderAmmoRack();
   stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7${bossActive ? `<br>TITAN-01: ${bossHP}/14` : ''}<br>PONTUAÇÃO: ${score}<br>MUNIÇÃO: ${ammo} / ∞`;
-  coverButton.textContent = inCover ? 'SAIR DO COVER [ESPAÇO]' : 'ENTRAR EM COVER [ESPAÇO]';
+  coverButton.textContent = coverMode === 'hold'
+    ? (inCover ? 'SEGURE PARA SAIR DO COVER' : 'SOLTE PARA ENTRAR NO COVER')
+    : (inCover ? 'SAIR DO COVER [ESPAÇO]' : 'ENTRAR EM COVER [ESPAÇO]');
 }
-function toggleCover() {
-  if (!active) return;
-  inCover = !inCover;
+function setCoverState(covered: boolean) {
+  if (!active || railMoving || inCover === covered) return;
+  inCover = covered;
   camera.setPosition(0, inCover ? 0.95 : 1.65, camera.getPosition().z);
   if (inCover && reloadMode === 'auto' && ammo < 12) reload();
   message.textContent = inCover ? 'EM COBERTURA' : 'ELIMINE AS AMEAÇAS';
   updateHud();
+}
+function toggleCover() {
+  if (!active || railMoving || coverMode === 'hold') return;
+  setCoverState(!inCover);
+}
+function beginCoverHold() {
+  if (!active || railMoving || coverMode !== 'hold' || coverHeld) return;
+  coverHeld = true;
+  setCoverState(false);
+}
+function endCoverHold() {
+  if (!coverHeld) return;
+  coverHeld = false;
+  if (!railMoving && active && coverMode === 'hold') setCoverState(true);
 }
 function reload() {
   if (!active || reloading || ammo === 12) return;
@@ -536,6 +560,8 @@ function chooseRoute(route: 'short' | 'long') {
   selectedRoute = route;
   routePlaques.forEach(p => { p.entity.enabled = false; });
   railMoving = true;
+  coverHeld = false;
+  setCoverState(true);
   railProgress = 0;
   railFromZ = camera.getPosition().z;
   if (route === 'long') {
@@ -670,13 +696,27 @@ document.addEventListener('mousemove', (event) => {
   camera.setEulerAngles(pitch, yaw, 0);
 });
 window.addEventListener('keydown', (event) => {
-  if (event.code === 'Space') { event.preventDefault(); toggleCover(); }
+  if (event.code === 'Space') {
+    event.preventDefault();
+    if (coverMode === 'hold') beginCoverHold(); else if (!event.repeat) toggleCover();
+  }
   if (event.code === 'KeyR') reload();
 });
-coverButton.addEventListener('click', toggleCover);
+window.addEventListener('keyup', (event) => {
+  if (event.code === 'Space' && coverMode === 'hold') { event.preventDefault(); endCoverHold(); }
+});
+window.addEventListener('blur', endCoverHold);
+coverButton.addEventListener('click', () => { if (coverMode === 'toggle') toggleCover(); });
+coverButton.addEventListener('pointerdown', (event) => {
+  if (coverMode !== 'hold') return;
+  event.preventDefault();
+  beginCoverHold();
+});
+window.addEventListener('pointerup', endCoverHold);
+window.addEventListener('pointercancel', endCoverHold);
 reloadButton.addEventListener('click', reload);
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
-startButton.addEventListener('click', () => { void startProceduralMusic(); active = true; const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 
