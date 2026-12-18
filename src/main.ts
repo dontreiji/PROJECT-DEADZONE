@@ -95,7 +95,16 @@ rigBox(firstPersonGun,'Grip metal medallion',new pc.Vec3(0,-.055,-.015),new pc.V
 rigBox(firstPersonGun,'Rear sight',new pc.Vec3(0,.145,.005),new pc.Vec3(.09,.035,.035),weaponGrip);
 rigBox(firstPersonGun,'Front sight',new pc.Vec3(0,.145,-.34),new pc.Vec3(.035,.03,.035),weaponGrip);
 const weaponMuzzleFlash=new pc.Entity('First person muzzle flash');weaponMuzzleFlash.addComponent('render',{type:'sphere',material:weaponEdge});weaponMuzzleFlash.setLocalPosition(0,.07,-.52);weaponMuzzleFlash.setLocalScale(.025,.025,.025);weaponMuzzleFlash.enabled=false;firstPersonGun.addChild(weaponMuzzleFlash);
+function rigCylinder(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:pc.StandardMaterial){const e=new pc.Entity(name);e.addComponent('render',{type:'cylinder',material:mat});e.setLocalPosition(pos);e.setLocalScale(scale);e.setLocalEulerAngles(90,0,0);parent.addChild(e);return e;}
+const sniperModel=new pc.Entity('Precision rifle prototype');sniperModel.setLocalPosition(.015,.105,-.3);rightArm.addChild(sniperModel);
+rigBox(sniperModel,'Sniper receiver',new pc.Vec3(0,.055,-.16),new pc.Vec3(.14,.14,.42),weaponMetal);rigBox(sniperModel,'Sniper stock',new pc.Vec3(0,.015,.17),new pc.Vec3(.13,.16,.36),weaponGrip);
+rigCylinder(sniperModel,'Sniper barrel',new pc.Vec3(0,.07,-.55),new pc.Vec3(.045,.045,.76),weaponEdge);rigCylinder(sniperModel,'Sniper scope',new pc.Vec3(0,.205,-.16),new pc.Vec3(.055,.055,.31),weaponGrip);rigCylinder(sniperModel,'Scope lens',new pc.Vec3(0,.205,-.325),new pc.Vec3(.061,.061,.018),jewelMat);sniperModel.enabled=false;
+const shotgunModel=new pc.Entity('Tactical shotgun prototype');shotgunModel.setLocalPosition(.015,.105,-.3);rightArm.addChild(shotgunModel);
+rigBox(shotgunModel,'Shotgun receiver',new pc.Vec3(0,.045,-.12),new pc.Vec3(.16,.15,.34),weaponMetal);rigBox(shotgunModel,'Shotgun stock',new pc.Vec3(0,.015,.17),new pc.Vec3(.13,.17,.36),weaponGrip);
+rigCylinder(shotgunModel,'Shotgun barrel left',new pc.Vec3(-.045,.07,-.52),new pc.Vec3(.045,.045,.55),weaponEdge);rigCylinder(shotgunModel,'Shotgun barrel right',new pc.Vec3(.045,.07,-.52),new pc.Vec3(.045,.045,.55),weaponEdge);rigCylinder(shotgunModel,'Shotgun magazine tube',new pc.Vec3(0,-.015,-.48),new pc.Vec3(.052,.052,.48),weaponMetal);rigBox(shotgunModel,'Shotgun pump',new pc.Vec3(0,.025,-.34),new pc.Vec3(.19,.13,.2),weaponGrip);shotgunModel.enabled=false;
 let fpAnimClock=0,fpShotKick=0,fpReloadBlend=0;
+let equippedRunWeapon:'pistol'|'sniper'|'shotgun'='pistol',sniperAmmo=0,shotgunAmmo=0;
+function setRunWeapon(w:'pistol'|'sniper'|'shotgun'){equippedRunWeapon=w;firstPersonGun.enabled=w==='pistol';sniperModel.enabled=w==='sniper';shotgunModel.enabled=w==='shotgun';updateHud();}
 function animateFirstPersonRig(dt:number){
  fpAnimClock+=dt;fpShotKick=Math.max(0,fpShotKick-dt*5.5);fpReloadBlend=Math.max(0,fpReloadBlend-dt*2.8);
  const bob=Math.sin(fpAnimClock*7.2)*.006,breath=Math.sin(fpAnimClock*2.1)*.004;
@@ -1041,6 +1050,8 @@ function showBuffSelection(segment:number,after:()=>void){
  if(buffSelectionOpen)return;buffSelectionOpen=true;active=false;
  document.exitPointerLock?.();
  const opts=[
+ {id:'sniper',name:'RAIL SNIPER',desc:'4 tiros perfurantes que atravessam inimigos alinhados.',apply:()=>{sniperAmmo=4;shotgunAmmo=0;setRunWeapon('sniper');}},
+ {id:'shotgun',name:'BREACH SHOTGUN',desc:'6 disparos de 9 pellets em cone para grupos frágeis.',apply:()=>{shotgunAmmo=6;sniperAmmo=0;setRunWeapon('shotgun');}},
  {id:'quick',name:'QUICKDRAW',desc:'Recarga 30% mais rápida.',apply:()=>reloadSpeedMultiplier*=.7},
  {id:'deadeye',name:'DEADEYE',desc:'Pontuação de combate +20%.',apply:()=>scoreMultiplier*=1.2},
  {id:'overdrive',name:'OVERDRIVE',desc:'Dano ao TITAN-01 +1 por disparo.',apply:()=>bossDamage++},
@@ -1138,8 +1149,11 @@ function raySphereEntry(origin:pc.Vec3,direction:pc.Vec3,center:pc.Vec3,radius:n
 }
 function shoot() {
   if (bossBriefingOpen || !active || (inCover && !waitingForRoute) || reloading) return;
-  if (ammo <= 0) { message.textContent = 'RELOAD! — PENTE VAZIO'; speakReloadCallout(); return; }
-  ammo--; updateHud(); renderAmmoRack(true); playPlayerShotFeedback();
+  if(equippedRunWeapon==='pistol'&&ammo<=0){message.textContent='RELOAD! — PENTE VAZIO';speakReloadCallout();return;}
+  if(equippedRunWeapon==='sniper'&&sniperAmmo<=0)setRunWeapon('pistol');
+  if(equippedRunWeapon==='shotgun'&&shotgunAmmo<=0)setRunWeapon('pistol');
+  if(equippedRunWeapon==='pistol'){ammo--;renderAmmoRack(true);}else if(equippedRunWeapon==='sniper')sniperAmmo--;else shotgunAmmo--;
+  updateHud();playPlayerShotFeedback();
   const from = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.nearClip);
   const to = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.farClip);
   const direction = to.sub(from).normalize();
@@ -1386,7 +1400,7 @@ runMenuButton.addEventListener('click',()=>{runEndPanel.style.display='none';int
 runAgainButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
 runShopButton.addEventListener('click',()=>{runEndPanel.style.display='none';openShop();});
 nextStageButton.addEventListener('click',beginNextStage);
-startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;sniperAmmo=0;shotgunAmmo=0;setRunWeapon('pistol');void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
