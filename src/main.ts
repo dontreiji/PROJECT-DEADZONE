@@ -1476,6 +1476,13 @@ if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
  queueMicrotask(()=>startButton.click());
 }
 
+// Test-only controls are exposed in Vite development mode for deterministic browser lifecycle tests.
+if (import.meta.env.DEV) {
+  (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void } }).__DEADZONE_TEST__ = {
+    forceRunEnd: () => showRunEnd(),
+  };
+}
+
 // Articulated death animation: connected limbs swing and settle in a stylized ragdoll fall.
 app.on('update', (dt: number) => {
   // Avoid large physics/animation jumps after a tab is suspended or a frame stalls.
