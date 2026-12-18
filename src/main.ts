@@ -79,6 +79,11 @@ makeTarget(-2.4, 0.65, -18.2);
 
 let lives = 3, ammo = 12, eliminated = 0, inCover = false, active = false;
 let reloading = false;
+// Mouse-look: pointer lock keeps the reticle centered while the camera follows mouse motion.
+let yaw = 0;
+let pitch = 0.8;
+const mouseSensitivity = 0.12;
+const maxPitch = 32;
 function updateHud() {
   stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7<br>MUNIÇÃO: ${ammo} / ∞`;
   coverButton.textContent = inCover ? 'SAIR DO COVER [ESPAÇO]' : 'ENTRAR EM COVER [ESPAÇO]';
@@ -120,14 +125,27 @@ function shoot() {
     message.textContent = 'DISPARO';
   }
 }
-canvas.addEventListener('mousedown', (event) => { if (event.button === 0) shoot(); });
+canvas.addEventListener('mousedown', (event) => {
+  if (event.button !== 0) return;
+  if (active && document.pointerLockElement !== canvas) {
+    canvas.requestPointerLock?.();
+    return;
+  }
+  shoot();
+});
+document.addEventListener('mousemove', (event) => {
+  if (!active || document.pointerLockElement !== canvas) return;
+  yaw -= event.movementX * mouseSensitivity;
+  pitch = pc.math.clamp(pitch - event.movementY * mouseSensitivity, -maxPitch, maxPitch);
+  camera.setEulerAngles(pitch, yaw, 0);
+});
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Space') { event.preventDefault(); toggleCover(); }
   if (event.code === 'KeyR') reload();
 });
 coverButton.addEventListener('click', toggleCover);
 reloadButton.addEventListener('click', reload);
-startButton.addEventListener('click', () => { active = true; intro.style.display = 'none'; canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { active = true; intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 updateHud();
