@@ -530,8 +530,9 @@ function updateLockWarning(target: Target) {
   const marker = lockWarnings.get(target);
   if (!marker) return;
   const screen = camera.camera!.worldToScreen(target.head.getPosition());
-  marker.style.left = `${screen.x}px`;
-  marker.style.top = `${screen.y}px`;
+  const edge=30;
+  marker.style.left = `${Math.max(edge,Math.min(canvas.clientWidth-edge,screen.x))}px`;
+  marker.style.top = `${Math.max(edge,Math.min(canvas.clientHeight-edge,screen.y))}px`;
 }
 function clearLockWarning(target: Target) {
   const marker = lockWarnings.get(target);
@@ -1587,6 +1588,12 @@ app.on('update', (dt: number) => {
     showBuffSelection(1,()=>{runBuffs.add('segment1-picked');completeMedicRescue();showBossBriefing();});
   }
   for (const target of targets) {
+    // Recover any live encounter enemy that became disabled without a spawn animation.
+    if(active&&target.alive&&!target.civilian&&target.group===currentGroup&&!target.entity.enabled&&!target.spawning&&!railMoving&&!waitingForRoute){
+      const p=target.entity.getPosition();target.entity.setPosition(pc.math.clamp(p.x,-3.4,3.4),0,camera.getPosition().z-9.5);target.entity.enabled=true;
+      const ai=aiStates.get(target);if(ai){ai.phase='advance';ai.timer=0;}
+      message.textContent='AMEAÇA RELOCALIZADA — CONTATO VISUAL RESTABELECIDO';
+    }
     if (target.spawning && target.alive && currentGroup === 1 && !railMoving) {
       if (!target.entity.enabled) {
         target.spawnWait -= dt;
