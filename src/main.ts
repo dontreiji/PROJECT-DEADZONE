@@ -280,6 +280,9 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
     const pad=new pc.Entity('Distinctive shoulder armor');pad.addComponent('render',{type:'box',material:armorMat});pad.setLocalScale(archetype==='brute'?.38:.29,.2,.34);pad.setLocalPosition(-.3,1.38,.02);root.addChild(pad);
     const helmet=new pc.Entity('Distinctive combat helmet');helmet.addComponent('render',{type:'sphere',material:armorMat});helmet.setLocalScale(archetype==='brute'?.34:.29,.16,.31);helmet.setLocalPosition(0,1.72,0);root.addChild(helmet);
     if(archetype==='brute'){const plate=new pc.Entity('Heavy chest plate');plate.addComponent('render',{type:'box',material:propMetal});plate.setLocalScale(.48,.42,.12);plate.setLocalPosition(0,1.08,.18);root.addChild(plate);}
+    const belt=new pc.Entity('Utility belt');belt.addComponent('render',{type:'box',material:propMetal});belt.setLocalScale(.44,.09,.3);belt.setLocalPosition(0,.79,.02);root.addChild(belt);
+    for(const side of [-1,1]){const pouch=new pc.Entity('Ammo pouch');pouch.addComponent('render',{type:'box',material:archetype==='scout'?gold:coverMat});pouch.setLocalScale(.13,.18,.12);pouch.setLocalPosition(side*.23,.84,.16);root.addChild(pouch);const knee=new pc.Entity('Knee guard');knee.addComponent('render',{type:'box',material:armorMat});knee.setLocalScale(.19,.16,.08);knee.setLocalPosition(side*.16,.42,.14);root.addChild(knee);}
+    const visor=new pc.Entity('Enemy visor');visor.addComponent('render',{type:'box',material:archetype==='scout'?medicRed:propAccent});visor.setLocalScale(.3,.055,.06);visor.setLocalPosition(0,1.73,.23);root.addChild(visor);
   }
   if(archetype==='swarm'){
     for(let i=0;i<4;i++){const seg=new pc.Entity('Parasite segmented body');seg.addComponent('render',{type:'sphere',material:i%2?green:red});seg.setLocalScale(.24-i*.025,.19-i*.018,.27);seg.setLocalPosition(0,.92,-.28-i*.22);root.addChild(seg);}
@@ -303,6 +306,8 @@ makeTarget(-2.4,0,-13.0,false,false,'swarm','short');
 makeTarget(3.0,0,-11.8,true,false,'brute','long');
 makeTarget(2.5,0,-15.0,false,false,'scout','long');
 makeTarget(3.1,0,-17.0,false,false,'swarm','long');
+makeTarget(-3.1,0,-15.2,false,false,'swarm','short');
+makeTarget(3.25,0,-19.0,false,false,'swarm','long');
 
 // Physical 3D route targets: green with one bar = short; amber with three = long.
 const routePlaques: { route: 'short' | 'long'; entity: pc.Entity; position: pc.Vec3 }[] = [];
