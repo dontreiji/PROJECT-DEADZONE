@@ -1,6 +1,6 @@
 import * as pc from 'playcanvas';
 import { cloudConfigured, createAccount, signIn, signOut, getCloudSession, onCloudAuthChange, loadCloudProgress, saveCloudProgress, submitCloudScore, loadCloudLeaderboard } from './cloud';
-import { clampFrameDelta, countRemainingThreats, calculateRunGold, nextStageNumber, applyBossDamage, isThreatStalled, normalizeBossProgress, bossForStage, normalizeAchievements, type BossId } from './gameRules';
+import { clampFrameDelta, countRemainingThreats, calculateRunGold, nextStageNumber, applyBossDamage, isThreatStalled, normalizeBossProgress, bossForStage, normalizeAchievements, elementalDamageMultiplier, ammoRewardForBoss, calculateKillScore, type BossId, type ElementAmmo } from './gameRules';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const stats = document.querySelector<HTMLDivElement>('#stats')!;
@@ -654,10 +654,38 @@ let bossActive = false, bossBriefingOpen = false, bossBriefingShown = false, bos
 let bossHP = 14, bossClock = 0, bossAttackClock = 2.5, bossAttackPhase = 0;
 let bossPhase: 'idle' | 'windup' | 'charge' | 'recovery' | 'vulnerable' = 'idle';
 let bossPhaseTime = 0, bossChargeFrom = new pc.Vec3(0, 0, -16), bossChargeTo = new pc.Vec3(2.3, 0, -13.7);
-let currentBossKind: 'titan'|'cerberus' = 'cerberus';
+let currentBossKind: BossId = 'cerberus';
 let cerberusForm: 1|2 = 1, cerberusTransforming = false, cerberusTransformTime = 0, cerberusAttackHead = 0, cerberusAttackCount = 0, cerberusEntering = false, cerberusEnterTime = 0;
 let bossAttackMarker:HTMLDivElement|null=null;
 const cerberusHeadGroups: {root:pc.Entity;mouth:pc.Entity;hp:number;maxHp:number;index:number}[] = [];
+const hydraHeadGroups: {root:pc.Entity;mouth:pc.Entity;hp:number;maxHp:number;index:number}[] = [];
+const elementalAmmo:Record<ElementAmmo,number>={emp:0,fire:0,ice:0};
+let selectedElementAmmo:ElementAmmo|null=null;
+function elementalAmmoName(element:ElementAmmo):string{return element==='emp'?'EMP':element==='fire'?'INCENDIÁRIA':'CRIOGÊNICA';}
+function elementalAmmoColor(element:ElementAmmo):string{return element==='emp'?'#72dfff':element==='fire'?'#ff8a35':'#9cecff';}
+function cycleElementalAmmo(){
+ const available=(bossProgress.ammoUnlocked as ElementAmmo[]).filter(element=>elementalAmmo[element]>0);
+ if(!available.length){selectedElementAmmo=null;message.textContent='NENHUMA MUNIÇÃO ELEMENTAL DISPONÍVEL';updateHud();return;}
+ const current=selectedElementAmmo?available.indexOf(selectedElementAmmo):-1;
+ selectedElementAmmo=available[(current+1)%available.length];
+ message.textContent='MUNIÇÃO SELECIONADA: '+elementalAmmoName(selectedElementAmmo)+' ('+elementalAmmo[selectedElementAmmo]+')';
+ updateHud();
+}
+function consumeElementalBonus(bossId:BossId,baseDamage:number):number{
+ if(!selectedElementAmmo||elementalAmmo[selectedElementAmmo]<=0)return baseDamage;
+ const multiplier=elementalDamageMultiplier(bossId,selectedElementAmmo);
+ if(multiplier<=1)return baseDamage;
+ elementalAmmo[selectedElementAmmo]--;
+ const bonus=Math.round(baseDamage*multiplier);
+ message.textContent='FRAQUEZA ELEMENTAL EXPLORADA! '+elementalAmmoName(selectedElementAmmo)+' ×'+multiplier.toFixed(2)+' · '+elementalAmmo[selectedElementAmmo]+' RESTANTES';
+ if(elementalAmmo[selectedElementAmmo]<=0){selectedElementAmmo=null;}
+ return bonus;
+}
+function refillElementalAmmo(){
+ for(const element of ['emp','fire','ice'] as ElementAmmo[])elementalAmmo[element]=bossProgress.ammoUnlocked.includes(element)?4:0;
+ selectedElementAmmo=(['emp','fire','ice'] as ElementAmmo[]).find(element=>elementalAmmo[element]>0)??null;
+}
+
 let cerberusBody!:pc.Entity;
 const bossArms: pc.Entity[] = [];
 const bossLegs: pc.Entity[] = [];
@@ -746,6 +774,23 @@ for(const x of [-.62,.62])for(const z of [-.48,.48]){const leg=new pc.Entity('CE
 const cerberusTail=new pc.Entity('CERBERUS tail');cerberusTail.addComponent('render',{type:'capsule',material:cerberusHide2});cerberusTail.setLocalScale(.16,.78,.16);cerberusTail.setLocalPosition(0,1.45,-.98);cerberusTail.setLocalEulerAngles(-42,0,0);cerberusModel.addChild(cerberusTail);
 for(let i=0;i<3;i++){const x=(i-1)*.72;const neck=new pc.Entity('CERBERUS neck '+(i+1));neck.addComponent('render',{type:'capsule',material:cerberusHide2});neck.setLocalScale(.3,.92,.3);neck.setLocalPosition(x*.78,1.68,.28);neck.setLocalEulerAngles(-24,0,(1-i)*-10);cerberusModel.addChild(neck);const root=new pc.Entity('CERBERUS head '+(i+1));root.setLocalPosition(x,2.28,.62);cerberusModel.addChild(root);const skull=new pc.Entity('CERBERUS skull');skull.addComponent('render',{type:'sphere',material:cerberusHide});skull.setLocalScale(.62,.55,.58);root.addChild(skull);const muzzle=new pc.Entity('CERBERUS muzzle');muzzle.addComponent('render',{type:'box',material:cerberusHide2});muzzle.setLocalScale(.42,.24,.48);muzzle.setLocalPosition(0,-.12,.38);root.addChild(muzzle);const mouth=new pc.Entity('CERBERUS glowing maw');mouth.addComponent('render',{type:'box',material:cerberusMouth});mouth.setLocalScale(.28,.075,.08);mouth.setLocalPosition(0,-.24,.57);root.addChild(mouth);for(const side of [-1,1]){const eye=new pc.Entity('CERBERUS burning eye');eye.addComponent('render',{type:'sphere',material:cerberusEye});eye.setLocalScale(.09,.09,.055);eye.setLocalPosition(side*.19,.07,.48);root.addChild(eye);const ear=new pc.Entity('CERBERUS pointed ear');ear.addComponent('render',{type:'cone',material:cerberusHide});ear.setLocalScale(.16,.32,.14);ear.setLocalPosition(side*.23,.38,-.02);root.addChild(ear);}cerberusHeadGroups.push({root,mouth,hp:3,maxHp:3,index:i});}
 cerberusModel.enabled=false;
+const hydraModel=new pc.Entity('HYDRA five-headed root warden');boss.addChild(hydraModel);
+const hydraBark=material(new pc.Color(.12,.19,.075),.72,.42),hydraBarkLight=material(new pc.Color(.27,.34,.1),.66,.38);
+const hydraEye=material(new pc.Color(.45,1,.18),.14,1);hydraEye.emissive=new pc.Color(.2,1,.025);hydraEye.emissiveIntensity=2.8;
+const hydraMouth=material(new pc.Color(.18,.85,.22),.12,1);hydraMouth.emissive=new pc.Color(.08,.8,.12);hydraMouth.emissiveIntensity=2.2;
+const hydraBody=new pc.Entity('HYDRA ancient root trunk');hydraBody.addComponent('render',{type:'capsule',material:hydraBark});hydraBody.setLocalScale(1.35,1.7,1.05);hydraBody.setLocalEulerAngles(90,0,0);hydraBody.setLocalPosition(0,1.1,-.12);hydraModel.addChild(hydraBody);
+for(const side of [-1,1]){const rootLeg=new pc.Entity('HYDRA root limb');rootLeg.addComponent('render',{type:'capsule',material:hydraBarkLight});rootLeg.setLocalScale(.36,1.15,.38);rootLeg.setLocalPosition(side*.62,.52,-.12);rootLeg.setLocalEulerAngles(0,0,side*12);hydraModel.addChild(rootLeg);}
+for(let i=0;i<5;i++){
+ const offset=i-2,x=offset*.48;
+ const neck=new pc.Entity('HYDRA vine neck '+(i+1));neck.addComponent('render',{type:'capsule',material:hydraBarkLight});neck.setLocalScale(.22,.98,.24);neck.setLocalPosition(x*.82,1.8,.22);neck.setLocalEulerAngles(-18,0,-offset*5);hydraModel.addChild(neck);
+ const root=new pc.Entity('HYDRA head '+(i+1));root.setLocalPosition(x,2.55,.56);hydraModel.addChild(root);
+ const skull=new pc.Entity('HYDRA thorn skull');skull.addComponent('render',{type:'sphere',material:hydraBark});skull.setLocalScale(.42,.46,.48);root.addChild(skull);
+ const snout=new pc.Entity('HYDRA wooden snout');snout.addComponent('render',{type:'box',material:hydraBarkLight});snout.setLocalScale(.32,.2,.42);snout.setLocalPosition(0,-.1,.32);root.addChild(snout);
+ const mouth=new pc.Entity('HYDRA glowing throat');mouth.addComponent('render',{type:'box',material:hydraMouth});mouth.setLocalScale(.22,.07,.08);mouth.setLocalPosition(0,-.2,.49);root.addChild(mouth);
+ for(const side of [-1,1]){const eye=new pc.Entity('HYDRA acid eye');eye.addComponent('render',{type:'sphere',material:hydraEye});eye.setLocalScale(.065,.065,.05);eye.setLocalPosition(side*.13,.07,.37);root.addChild(eye);const thorn=new pc.Entity('HYDRA thorn');thorn.addComponent('render',{type:'cone',material:hydraBarkLight});thorn.setLocalScale(.12,.26,.12);thorn.setLocalPosition(side*.17,.31,-.04);root.addChild(thorn);}
+ hydraHeadGroups.push({root,mouth,hp:2,maxHp:2,index:i});
+}
+hydraModel.enabled=false;
 async function showBossBriefing() {
   if (bossBriefingShown || bossActive) return;
   bossBriefingShown = true;
@@ -868,7 +913,7 @@ let musicNoise: AudioBuffer | null = null;
 let musicEnabled = localStorage.getItem('deadzoneMusicEnabled') !== 'false';
 let musicLevel = Number(localStorage.getItem('deadzoneMusicVolume') || '0.42');
 let musicStep = 0;
-let bossMusicTheme:'titan'|'cerberus'|'cerberusEnraged'='titan';
+let bossMusicTheme:'titan'|'cerberus'|'cerberusEnraged'|'hydra'='titan';
 let nextMusicStepAt = 0;
 let musicBpm = 112;
 musicVolume.value = String(musicLevel);
