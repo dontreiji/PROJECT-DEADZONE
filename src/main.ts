@@ -739,7 +739,7 @@ async function showBossBriefing() {
   bossBriefingOpen = true;
   stageClearReward.textContent='';
   const stage=Number(localStorage.getItem('deadzoneStage')||'1');
-  currentBossKind=developerBossOverride??bossForStage(stage,firstBossChoice,bossProgress.defeated.length?bossProgress.defeated:['cerberus']);
+  currentBossKind=developerBossOverride??bossForStage(stage,firstBossChoice,bossProgress.defeated.length?bossProgress.defeated:['cerberus'],firstBossStage);
   bossMusicTheme=currentBossKind; 
   bossHudName.textContent=currentBossKind==='cerberus'?'CERBERUS // CÃO INFERNAL':'TITAN-01';
   bossBlueprintTitle.textContent=currentBossKind==='cerberus'?'CERBERUS — TRÊS CABEÇAS':'TITAN-01';
@@ -1126,6 +1126,7 @@ let lifetimeDiamonds=Math.max(0,Number(localStorage.getItem('deadzoneLifetimeDia
 let developerBossOverride:BossId|null=null;
 let developerTestMode=false;
 let firstBossChoice:BossId=(localStorage.getItem('deadzoneFirstBoss')==='titan'?'titan':'cerberus');
+let firstBossStage=Math.max(1,Math.floor(Number(localStorage.getItem('deadzoneFirstBossStage')||'1')||1));
 
 type Cosmetic={id:string;name:string;price:number;color:string;accent:string};
 const pistolSkins:Cosmetic[]=[
@@ -1232,7 +1233,7 @@ function updateBossChoiceUI(){
  if(!unlocked.length){const o=document.createElement('option');o.value='cerberus';o.textContent='DERROTE UM CHEFÃO PARA DESBLOQUEAR A ESCOLHA';bossFirstChoice.appendChild(o);bossFirstChoice.disabled=true;bossRelicStatus.textContent='RELÍQUIAS: NENHUMA';return;}
  for(const id of unlocked){const o=document.createElement('option');o.value=id;o.textContent=id==='cerberus'?'CERBERUS':'TITAN-01';bossFirstChoice.appendChild(o);}
  bossFirstChoice.disabled=false;
- if(!unlocked.includes(firstBossChoice)){firstBossChoice=unlocked[0];localStorage.setItem('deadzoneFirstBoss',firstBossChoice);}
+ if(!unlocked.includes(firstBossChoice)){firstBossChoice=unlocked[0];firstBossStage=Math.max(1,Math.floor(Number(localStorage.getItem('deadzoneStage')||'1')||1));localStorage.setItem('deadzoneFirstBoss',firstBossChoice);localStorage.setItem('deadzoneFirstBossStage',String(firstBossStage));}
  bossFirstChoice.value=firstBossChoice;
  const relics=bossProgress.abilities.map(id=>id==='cerberus_hunt'?'NÚCLEO DE CAÇA (+1 DANO A CHEFES)':'REATOR DE EMERGÊNCIA (+1 VIDA INICIAL)');bossRelicStatus.textContent='RELÍQUIAS: '+(relics.join(' · ')||'NENHUMA');
 }
@@ -1254,7 +1255,7 @@ function registerBossDefeat(id:BossId){
 function setFirstBossChoice(id:string){
  if(id!=='cerberus'&&id!=='titan')return;
  if(!bossProgress.defeated.includes(id))return;
- firstBossChoice=id;localStorage.setItem('deadzoneFirstBoss',id);
+ firstBossChoice=id;firstBossStage=Math.max(1,Math.floor(Number(localStorage.getItem('deadzoneStage')||'1')||1));localStorage.setItem('deadzoneFirstBoss',id);localStorage.setItem('deadzoneFirstBossStage',String(firstBossStage));
 }
 
 function skin(list:Cosmetic[],id:string){return list.find(x=>x.id===id)||list[0];}
