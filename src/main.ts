@@ -314,7 +314,7 @@ type Target = {
   joints: pc.Entity[]; deathTime: number; headshot: boolean; group: number; spawnTime: number;
   spawnFrom: pc.Vec3; spawnTo: pc.Vec3; spawnWait: number; spawnElapsed: number; spawning: boolean;
   weapon: pc.Entity; rightShoulder: pc.Entity; rightElbow: pc.Entity;
-  deathVelocity: pc.Vec3; deathAngularVelocity: pc.Vec3; jointPose: number[]; jointVelocity: number[];
+  deathVelocity: pc.Vec3; deathAngularVelocity: pc.Vec3; jointPose: number[]; jointVelocity: number[]; civilianRunElapsed:number; civilianExited:boolean;
 };
 const targets: Target[] = [];
 const rescuedCivilians = new Set<Target>();
@@ -411,14 +411,14 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
   const group = z > -9 ? 0 : 1;
   root.enabled = group === 0;
   targets.push({ entity: root, alive: true, elite, civilian, archetype, hp:archetype==='swarm'?3:archetype==='brute'?2:1, lastHitTime:0, routeAffinity, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false, weapon, rightShoulder, rightElbow,
-    deathVelocity: new pc.Vec3(), deathAngularVelocity: new pc.Vec3(), jointPose: [], jointVelocity: [] });
+    deathVelocity: new pc.Vec3(), deathAngularVelocity: new pc.Vec3(), jointPose: [], jointVelocity: [], civilianRunElapsed:0, civilianExited:false });
 }
 makeTarget(-2.1, 0, -3.8);
 makeTarget(1.8, 0, -5.2);
 makeTarget(0.2, 0, -8.2, true);
 makeTarget(-2.6, 0, -10.2);
 makeTarget(2.5, 0, -12.2);
-makeTarget(-0.2, 0, -14.2, false, true);
+makeTarget(-5.7, 0, -9.25, false, true);
 makeTarget(2.8, 0, -16.4, false, false, 'scout');
 makeTarget(-2.4, 0, -18.2);
 makeTarget(-3.0,0,-11.3,false,false,'swarm','short');
@@ -1127,6 +1127,15 @@ function chooseRoute(route: 'short' | 'long') {
     message.textContent = 'ROTA CURTA — AVANÇO RÁPIDO';
   }
 }
+function raySphereEntry(origin:pc.Vec3,direction:pc.Vec3,center:pc.Vec3,radius:number):number|null{
+ const toCenter=center.clone().sub(origin);
+ const projection=toCenter.dot(direction);
+ if(projection<=0)return null;
+ const perpendicularSq=Math.max(0,toCenter.lengthSq()-projection*projection);
+ const radiusSq=radius*radius;
+ if(perpendicularSq>radiusSq)return null;
+ return Math.max(0,projection-Math.sqrt(radiusSq-perpendicularSq));
+}
 function shoot() {
   if (bossBriefingOpen || !active || (inCover && !waitingForRoute) || reloading) return;
   if (ammo <= 0) { message.textContent = 'RELOAD! — PENTE VAZIO'; speakReloadCallout(); return; }
@@ -1177,11 +1186,11 @@ function shoot() {
   for(const jewel of hiddenJewels){if(jewel.collected||!jewel.entity.enabled)continue;const v=jewel.position.clone().sub(playerShotStart),d=v.length();if(v.normalize().dot(direction)>.984&&d<jewelDistance){hitJewel=jewel;jewelDistance=d;if(d<nearestShotDistance){nearestShotDistance=d;playerShotEnd=jewel.position.clone();}}}
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
-    const candidate = target.torso.getPosition().clone().sub(playerShotStart);
-    const distance = candidate.length();
-    if (candidate.normalize().dot(direction) > 0.965 && distance < nearestShotDistance) {
-      nearestShotDistance = distance;
-      playerShotEnd = target.torso.getPosition().clone();
+    const torsoPoint=target.torso.getPosition();
+    const hitDistance=raySphereEntry(playerShotStart,direction,torsoPoint,0.19);
+    if(hitDistance!==null&&hitDistance<nearestShotDistance){
+      nearestShotDistance=hitDistance;
+      playerShotEnd=playerShotStart.clone().add(direction.clone().mulScalar(hitDistance));
     }
   }
   if (bossActive && boss.enabled && bossPhase === 'vulnerable' && bossCoreGlow.enabled) {
@@ -1197,23 +1206,20 @@ function shoot() {
   let best: Target | null = null, bestZone: 'head' | 'body' | null = null, bestError = Infinity, bestDistance = Infinity;
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
-    const headPos = target.head.getPosition();
-    const torsoPos = target.torso.getPosition();
-    for (const zone of [{ name: 'head' as const, pos: headPos, threshold: 0.982 }, { name: 'body' as const, pos: torsoPos, threshold: 0.965 }]) {
-      const v = zone.pos.clone().sub(camera.getPosition());
-      const distance = v.length();
-      const alignment = v.normalize().dot(direction);
-      // The first target intersected by the shot wins; angular precision is retained
-      // for scoring, but a farther target can no longer be hit through a nearer one.
-      if (alignment > zone.threshold && distance < bestDistance) {
-        best = target; bestZone = zone.name; bestError = 1 - alignment; bestDistance = distance;
+    const zones=[{name:'head' as const,pos:target.head.getPosition(),radius:.135},{name:'body' as const,pos:target.torso.getPosition(),radius:.19}];
+    for(const zone of zones){
+      const hitDistance=raySphereEntry(playerShotStart,direction,zone.pos,zone.radius);
+      if(hitDistance!==null&&hitDistance<bestDistance){
+        const toZone=zone.pos.clone().sub(playerShotStart),along=toZone.dot(direction);
+        const lateral=toZone.sub(direction.clone().mulScalar(along)).length();
+        best=target;bestZone=zone.name;bestError=lateral/zone.radius;bestDistance=hitDistance;
       }
     }
   }
   if(hitJewel&&jewelDistance<bestDistance&&jewelDistance<bestPropDistance){hitJewel.collected=true;hitJewel.entity.destroy();hitJewel.glow.destroy();diamonds++;persistWallet();message.textContent='DIAMANTE COLETADO! +1 DIAMANTE — USE NA LOJA DE UNIFORMES';updateHud();return;}
   if (bestProp && bestPropDistance < bestDistance) { damageDestructibleProp(bestProp); return; }
   let medic: Target | null=null, medicDist=Infinity;
-  for (const t of targets) { if(!t.civilian||!t.alive||!t.entity.enabled) continue; const v=t.torso.getPosition().clone().sub(playerShotStart); const d=v.length(); if(v.normalize().dot(direction)>0.968&&d<medicDist){medic=t;medicDist=d;} }
+  for (const t of targets) { if(!t.civilian||!t.alive||!t.entity.enabled) continue; const d=raySphereEntry(playerShotStart,direction,t.torso.getPosition(),.19); if(d!==null&&d<medicDist){medic=t;medicDist=d;} }
   if(medic&&medicDist<bestDistance){ medic.alive=false; medic.deathTime=0; medic.deathVelocity=new pc.Vec3((Math.random()-.5)*.38,.22,-.08); medic.deathAngularVelocity=new pc.Vec3(0,0,0); medic.jointPose=medic.joints.map((_,i)=>i===0?-58:i===1?-82:i===2?24:i===3?18:i%2===0?48:-32); medic.jointVelocity=medic.joints.map(()=>0); lives=Math.max(0,lives-1); message.textContent='REFÉM ATINGIDO! KIT DE CURA PERDIDO · -1 VIDA'; if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;awardRunGold();} updateHud(); return; }
   if (bossActive && boss.enabled) {
     const weakPos = bossCoreGlow.getPosition();
@@ -1278,7 +1284,7 @@ function shoot() {
 function completeMedicRescue() {
   if (medicRewardProcessed) return; medicRewardProcessed = true;
   const medic = targets.find(t => t.civilian && t.group === 1);
-  if (!medic || !medic.alive || !medic.entity.enabled) { message.textContent='MÉDICO NÃO SOBREVIVEU — KIT DE CURA PERDIDO'; return; }
+  if (!medic || !medic.alive || !medic.civilianExited) { message.textContent='MÉDICO NÃO SOBREVIVEU — KIT DE CURA PERDIDO'; return; }
   rescuedCivilians.add(medic); const before=lives; lives=Math.min(5,lives+1); const gained=lives-before;
   if(!gained) score+=250;
   const pack=new pc.Entity('Medic delivered healthpack'); pack.addComponent('render',{type:'box',material:medicWhite});
@@ -1517,14 +1523,20 @@ app.on('update', (dt: number) => {
         if (progress >= 1) target.spawning = false;
       }
     }
-    if (target.civilian && target.alive && target.entity.enabled && !target.spawning && active && !railMoving && !waitingForRoute) {
-      const t=performance.now()/1000,wave=Math.sin(t*3.2)*8;
-      target.rightShoulder.setLocalEulerAngles(-18+wave,0,-12+Math.sin(t*1.8)*4);
-      target.rightElbow.setLocalEulerAngles(-32+Math.sin(t*3.2+.8)*5,0,0);
-      target.joints[0].setLocalEulerAngles(-36+Math.sin(t*2.1)*5,0,13+Math.sin(t*1.6)*3);
-      target.joints[1].setLocalEulerAngles(-48+Math.sin(t*2.1+.4)*4,0,0);
-      target.entity.setEulerAngles(0,Math.sin(t*.6)*3,Math.sin(t*1.2)*1.5);
-      target.headJoint.setLocalEulerAngles(Math.sin(t*1.3)*3,Math.sin(t*.8)*8,0);
+    if (target.civilian && target.alive && target.entity.enabled && !target.spawning && active && !railMoving && !waitingForRoute && currentGroup===1) {
+      target.civilianRunElapsed+=dt;
+      const runX=-5.7+target.civilianRunElapsed*8.2;
+      target.entity.setPosition(runX,0,-9.25);
+      const phase=target.civilianRunElapsed*15;
+      target.rightShoulder.setLocalEulerAngles(-24+Math.sin(phase)*24,0,-12);
+      target.rightElbow.setLocalEulerAngles(-38-Math.sin(phase)*18,0,0);
+      target.joints[0].setLocalEulerAngles(-35+Math.sin(phase+Math.PI)*42,0,13);
+      target.joints[1].setLocalEulerAngles(-48+Math.sin(phase)*28,0,0);
+      target.joints[2].setLocalEulerAngles(-35+Math.sin(phase)*42,0,-13);
+      target.joints[3].setLocalEulerAngles(-48-Math.sin(phase)*28,0,0);
+      target.entity.setEulerAngles(0,0,0);
+      target.headJoint.setLocalEulerAngles(Math.sin(phase)*3,0,0);
+      if(runX>5.8){target.civilianExited=true;target.entity.enabled=false;message.textContent='MÉDICO ATRAVESSOU A ÁREA — PROTEJA-O ATÉ O FIM DO SEGMENTO';}
     }
     if(target.alive&&target.entity.enabled&&target.archetype==='swarm'&&!target.spawning&&active&&!railMoving&&!waitingForRoute){
       const p=target.entity.getPosition();const t=performance.now()/1000;target.entity.setPosition(p.x+Math.sin(t*10+p.z)*dt*.22,Math.max(0,p.y)+Math.sin(t*12+p.x)*dt*.12,p.z);target.entity.setEulerAngles(0,Math.sin(t*7+p.x)*18,Math.sin(t*9+p.z)*9);
