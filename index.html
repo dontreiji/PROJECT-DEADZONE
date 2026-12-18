@@ -51,26 +51,14 @@
     #bossWarningOverlay.warning-active .warning-word,#bossWarningOverlay.warning-active .warning-mark{animation:warningTextFlash .72s steps(2,end) 3}
     @keyframes warningScreenFlash{0%,100%{opacity:1;background-color:#7c0000}50%{opacity:.18;background-color:#090000}}
     @keyframes warningTextFlash{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.25;transform:scale(.94)}}
-    #bossBriefing{position:absolute;inset:0;display:none;place-items:center;padding:18px;background:#03070bea;z-index:8;pointer-events:auto}
-    #bossBriefingPanel{position:relative;width:min(760px,100%);max-height:calc(100vh - 36px);overflow:auto;padding:clamp(20px,4vw,38px);color:#dce7eb;background:linear-gradient(135deg,#d6d9d5 0%,#aeb8b7 100%);border:8px solid #303d43;box-shadow:0 0 0 2px #9ca8a8,0 18px 70px #000; font-family:Arial,sans-serif;text-shadow:none}
-    #bossBriefingPanel:before{content:"";position:absolute;inset:8px;border:1px solid #52646a;pointer-events:none}
-    .blueprint-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;border-bottom:3px solid #34464e;padding-bottom:12px;color:#1b2a30}
-    .blueprint-kicker{font-size:10px;letter-spacing:3px;font-weight:800;color:#40545c}
-    .blueprint-title{font-size:clamp(25px,5vw,42px);font-weight:900;letter-spacing:3px;margin:6px 0}
-    .blueprint-stamp{border:2px solid #9d2828;color:#9d2828;padding:7px 10px;font-weight:900;font-size:11px;letter-spacing:2px;transform:rotate(4deg);white-space:nowrap}
-    .blueprint-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:18px 0;color:#1c2b31}
-    .blueprint-section{border:1px solid #718087;padding:13px;background:#eef0ebaa}
-    .blueprint-section h3{margin:0 0 8px;font-size:12px;letter-spacing:2px;color:#344b54}
-    .blueprint-section p,.blueprint-section li{color:#25343a;font-size:13px;line-height:1.55}
-    .blueprint-section ul{padding-left:18px;margin:6px 0}
-    .weakpoint{display:flex;align-items:center;gap:12px}
-    .core-diagram{width:66px;height:66px;flex:0 0 66px;border-radius:50%;background:radial-gradient(circle,#ff4b32 0 18%,#9c1616 20% 34%,#29353b 37% 57%,#69777a 59% 64%,transparent 66%);filter:drop-shadow(0 0 7px #b52c22)}
-    .blueprint-foot{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:2px solid #34464e;padding-top:14px;color:#33434a;font-size:10px;letter-spacing:1px}
-    #acceptBossBriefing{background:#7d1f1f;border:2px solid #3b1111;padding:14px 22px;font-size:13px;letter-spacing:2px}
-    #acceptBossBriefing:hover{background:#a52b25}
-    @media(max-width:600px){.route-options{grid-template-columns:1fr}#ammoRack{right:12px;bottom:72px;gap:3px}.round{width:7px;height:20px}.blueprint-grid{grid-template-columns:1fr}.blueprint-stamp{font-size:9px;padding:5px}.blueprint-foot{align-items:stretch;flex-direction:column}#acceptBossBriefing{width:100%}}
-
-    h1{font-size:clamp(30px,6vw,56px);line-height:1;margin:0 0 12px;letter-spacing:3px}
+    #bossBriefing{position:absolute;inset:0;display:none;place-items:center;padding:14px;background:#03070bea;z-index:8;pointer-events:auto}
+    #bossBriefingPanel{width:min(900px,100%);padding:clamp(12px,2vw,22px);background:#082333;border:1px solid #4b9daf;box-shadow:0 0 34px #000b;color:#b7edf3;font-family:Arial,sans-serif;text-align:center}
+    .boss-blueprint-title{font-size:clamp(28px,5vw,46px);font-weight:900;letter-spacing:8px;color:#b8f5fb;text-shadow:0 0 12px #54bfd0;margin:0 0 8px}
+    .boss-blueprint-art{display:block;width:100%;max-height:62vh;object-fit:contain;background:#082333}
+    #acceptBossBriefing{margin-top:12px;background:#123e50;border:1px solid #79d8e6;color:#d8fbff;padding:12px 28px;font-size:13px;font-weight:900;letter-spacing:3px}
+    #acceptBossBriefing:hover{background:#1b596b}
+    @media(max-width:600px){#bossBriefing{padding:8px}.boss-blueprint-art{max-height:65vh}#acceptBossBriefing{width:100%}}
+        h1{font-size:clamp(30px,6vw,56px);line-height:1;margin:0 0 12px;letter-spacing:3px}
     h1 span{color:#e94b4b}p{color:#b7c4ca;line-height:1.6}.sub{font-size:12px;letter-spacing:4px;color:#9aaab2}
     @media(max-width:600px){.top{padding:12px}.brand{font-size:14px}#controls{bottom:10px;gap:5px}button{padding:10px}#musicVolume{width:54px}#musicToggle{font-size:9px;padding:8px 6px}}
   </style>
@@ -87,14 +75,29 @@
   <div id="bossWarningOverlay" aria-hidden="true"><div class="warning-content"><span class="warning-mark">!</span><span class="warning-word">WARNING</span><span class="warning-mark">!</span></div></div>
   <div id="bossBriefing" role="dialog" aria-modal="true" aria-labelledby="bossBriefingTitle">
     <div id="bossBriefingPanel">
-      <div class="blueprint-head"><div><div class="blueprint-kicker">PROJECT: DEADZONE • ARQUIVO DE INTELIGÊNCIA</div><div class="blueprint-title" id="bossBriefingTitle">TITAN-01</div><div class="blueprint-kicker">UNIDADE DE ASSALTO PESADO / AMEAÇA CLASSE ÔMEGA</div></div><div class="blueprint-stamp">ACESSO RESTRITO</div></div>
-      <div class="blueprint-grid">
-        <section class="blueprint-section"><h3>IDENTIFICAÇÃO</h3><p><strong>Designação:</strong> TITAN-01</p><p><strong>Função:</strong> unidade blindada de ruptura, projetada para avançar sob fogo e eliminar posições defensivas.</p><p><strong>Ameaça:</strong> extrema. Evite permanecer exposto durante a preparação da investida.</p></section>
-        <section class="blueprint-section"><h3>PONTO FRACO — NÚCLEO CENTRAL</h3><div class="weakpoint"><div class="core-diagram" aria-hidden="true"></div><p><strong>NÚCLEO VERMELHO</strong><br>Única zona vulnerável confirmada. A blindagem frontal protege o núcleo na maior parte do confronto.</p></div></section>
-        <section class="blueprint-section"><h3>PADRÃO DE ATAQUE</h3><ul><li>Arma o braço e prepara uma investida frontal.</li><li>O impacto causa dano se o jogador estiver fora da cobertura.</li><li>Após a investida, entra em recuperação e expõe o núcleo por uma janela curta.</li></ul></section>
-        <section class="blueprint-section"><h3>PROTOCOLO DE ELIMINAÇÃO</h3><ul><li>Entre em cobertura quando o TITAN-01 preparar a investida.</li><li>Espere a blindagem do peito abrir.</li><li>Concentre os disparos no núcleo vermelho exposto.</li><li>Repita o ciclo até neutralizar a unidade.</li></ul><p><strong>Integridade estimada:</strong> 14 impactos no núcleo.</p></section>
-      </div>
-      <div class="blueprint-foot"><span>DOCUMENTO TÁTICO • TRANSMISSÃO LOCAL</span><button id="acceptBossBriefing">ACEITAR / INICIAR COMBATE</button></div>
+      <div class="boss-blueprint-title" id="bossBriefingTitle">TITAN-01</div>
+      <svg class="boss-blueprint-art" viewBox="0 0 900 570" role="img" aria-label="Blueprint do TITAN-01 com armas nos braços e núcleo indicado como Weak Point">
+        <defs><pattern id="bpGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M24 0H0V24" fill="none" stroke="#73c9dc" stroke-opacity=".18"/></pattern><filter id="bpGlow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        <rect x="1" y="1" width="898" height="568" fill="url(#bpGrid)" stroke="#80d9e8" stroke-opacity=".55"/>
+        <g fill="none" stroke="#a8e8f0" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M390 66H510L535 112 520 151H380L365 112Z M411 92H489L477 119H423Z"/>
+          <path d="M346 165H554L590 285 548 344H352L310 285Z M370 180H530L548 267 500 315H400L352 267Z"/>
+          <path d="M390 344H510L530 405 500 447H400L370 405Z"/>
+          <path d="M310 184L256 200 222 258 251 285 315 255 M590 184L644 200 678 258 649 285 585 255"/>
+          <circle cx="278" cy="215" r="25"/><circle cx="622" cy="215" r="25"/>
+          <path d="M251 285L225 343 251 370 293 344 315 255 M649 285L675 343 649 370 607 344 585 255"/>
+          <path d="M210 258L160 272 142 296 153 324 218 311 251 285 M142 296H94L74 308 94 320 153 324 M690 258L740 272 758 296 747 324 682 311 649 285 M758 296H806L826 308 806 320 747 324"/>
+          <path d="M166 278L157 307M734 278L743 307" stroke-width="2"/>
+          <path d="M386 438L365 486 370 526H430L445 464 M514 438L535 486 530 526H470L455 464 M370 526L348 544H432L430 526 M530 526L552 544H468L470 526"/>
+          <path d="M310 215L348 235M590 215L552 235M350 282L390 300M550 282L510 300M450 152V180M450 344V438" stroke-width="2" stroke-opacity=".65"/>
+        </g>
+        <g fill="none" stroke="#ef5555" stroke-width="3" filter="url(#bpGlow)"><circle cx="450" cy="255" r="35"/><circle cx="450" cy="255" r="23"/><path d="M485 245L640 145H760"/></g>
+        <circle cx="450" cy="255" r="13" fill="#ff3030" filter="url(#bpGlow)"/>
+        <g fill="#ff7777" font-family="Arial,sans-serif" font-weight="900" letter-spacing="3"><text x="650" y="130" font-size="23">WEAK POINT</text><text x="650" y="159" font-size="15">CORE / CHEST</text></g>
+        <g fill="#9edee8" font-family="Arial,sans-serif" font-size="13" letter-spacing="2"><text x="45" y="52">FRONT ELEVATION / ARMAMENT SCHEMATIC</text><text x="44" y="365">LEFT ARM</text><text x="44" y="385">HEAVY CANNON</text><path d="M130 374L170 330" stroke="#9edee8" fill="none" stroke-width="2"/><text x="680" y="385">RIGHT ARM</text><text x="680" y="405">ASSAULT CANNON</text><path d="M680 378L735 330" stroke="#9edee8" fill="none" stroke-width="2"/><text x="45" y="535">TITAN SERIES / UNIT 01</text><text x="760" y="535">CLASS OMEGA</text></g>
+        <g stroke="#9edee8" stroke-opacity=".55" fill="none"><path d="M28 70V28H70M830 28H872V70M28 500V542H70M830 542V500"/></g>
+      </svg>
+      <button id="acceptBossBriefing">INICIAR COMBATE</button>
     </div>
   </div>
   <div id="intro"><div id="panel"><div class="sub">PLAYCANVAS • BROWSER PROTOTYPE</div><h1>PROJECT:<br><span>DEADZONE</span></h1><p>Um FPS on-rails de sobrevivência. Elimine os hostis, preserve os civis e use cobertura para evitar disparos.</p><div class="mode-title">ESCOLHA O MODO DE JOGO</div><div class="mode-buttons"><button id="start">MOUSE / TECLADO</button><button id="vr" class="vr">MODO VR</button></div><div class="setting"><div class="setting-line"><label for="sensitivity">SENSIBILIDADE DO MOUSE</label><strong id="sensitivityValue">0,12</strong></div><input id="sensitivity" type="range" min="0.03" max="0.35" step="0.01" value="0.12"></div>
