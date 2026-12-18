@@ -18,6 +18,8 @@ const muzzleFlashOverlay = document.querySelector<HTMLDivElement>('#muzzleFlashO
 const appElement = document.querySelector<HTMLDivElement>('#app')!;
 const musicToggle = document.querySelector<HTMLButtonElement>('#musicToggle')!;
 const musicVolume = document.querySelector<HTMLInputElement>('#musicVolume')!;
+const bossBriefing = document.querySelector<HTMLDivElement>('#bossBriefing')!;
+const acceptBossBriefing = document.querySelector<HTMLButtonElement>('#acceptBossBriefing')!;
 
 const app = new pc.Application(canvas, {
   mouse: new pc.Mouse(canvas),
@@ -242,7 +244,8 @@ function spawnMuzzleFlash(position: pc.Vec3) {
   app.root.addChild(flash);
   combatEffects.push({ entity: flash, life: 0.07 });
 }
-let bossActive = false, bossHP = 14, bossClock = 0, bossAttackClock = 2.5, bossAttackPhase = 0;
+let bossActive = false, bossBriefingOpen = false, bossBriefingShown = false;
+let bossHP = 14, bossClock = 0, bossAttackClock = 2.5, bossAttackPhase = 0;
 let bossPhase: 'idle' | 'windup' | 'charge' | 'recovery' | 'vulnerable' = 'idle';
 let bossPhaseTime = 0, bossChargeFrom = new pc.Vec3(0, 0, -16), bossChargeTo = new pc.Vec3(2.3, 0, -13.7);
 const bossArms: pc.Entity[] = [];
@@ -293,6 +296,14 @@ for (const side of [-1, 1]) {
   leg.setLocalPosition(side * 0.48, 0.45, 0);
   boss.addChild(leg);
   bossLegs.push(leg);
+}
+function showBossBriefing() {
+  if (bossBriefingShown || bossActive) return;
+  bossBriefingShown = true;
+  bossBriefingOpen = true;
+  bossBriefing.style.display = 'grid';
+  message.textContent = 'BRIEFING TÁTICO — TITAN-01';
+  document.exitPointerLock?.();
 }
 function startBoss() {
   if (bossActive) return;
@@ -600,7 +611,7 @@ function updateHud() {
     : (inCover ? 'SAIR DO COVER [ESPAÇO]' : 'ENTRAR EM COVER [ESPAÇO]');
 }
 function setCoverState(covered: boolean) {
-  if (!active || railMoving || inCover === covered) return;
+  if (!active || bossBriefingOpen || railMoving || inCover === covered) return;
   inCover = covered;
   camera.setPosition(0, inCover ? 0.95 : 1.65, camera.getPosition().z);
   if (inCover && reloadMode === 'auto' && ammo < 12) reload();
@@ -608,11 +619,11 @@ function setCoverState(covered: boolean) {
   updateHud();
 }
 function toggleCover() {
-  if (!active || railMoving || coverMode === 'hold') return;
+  if (!active || bossBriefingOpen || railMoving || coverMode === 'hold') return;
   setCoverState(!inCover);
 }
 function beginCoverHold() {
-  if (!active || railMoving || coverMode !== 'hold' || coverHeld) return;
+  if (!active || bossBriefingOpen || railMoving || coverMode !== 'hold' || coverHeld) return;
   coverHeld = true;
   setCoverState(false);
 }
@@ -651,7 +662,7 @@ function chooseRoute(route: 'short' | 'long') {
   }
 }
 function shoot() {
-  if (!active || (inCover && !waitingForRoute) || reloading) return;
+  if (bossBriefingOpen || !active || (inCover && !waitingForRoute) || reloading) return;
   if (ammo <= 0) { message.textContent = 'SEM MUNIÇÃO — PRESSIONE R'; return; }
   ammo--; updateHud(); renderAmmoRack(true); playPlayerShotFeedback();
   const from = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.nearClip);
@@ -786,7 +797,15 @@ coverButton.addEventListener('pointerdown', (event) => {
 });
 window.addEventListener('pointerup', endCoverHold);
 window.addEventListener('pointercancel', endCoverHold);
-reloadButton.addEventListener('click', reload);
+reloadButton.addEventListener('click', () => { if (!bossBriefingOpen) reload(); });
+acceptBossBriefing.addEventListener('click', () => {
+  if (!bossBriefingOpen) return;
+  bossBriefingOpen = false;
+  bossBriefing.style.display = 'none';
+  startBoss();
+  canvas.focus();
+  canvas.requestPointerLock?.();
+});
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
 startButton.addEventListener('click', () => { void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(0, 0.95, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
@@ -890,9 +909,9 @@ app.on('update', (dt: number) => {
     routePlaques.forEach(p => { p.entity.enabled = true; });
     message.textContent = 'ATIRE NA PLACA VERDE: ROTA CURTA | DOURADA: ROTA LONGA';
   }
-  if (active && !railMoving && currentGroup === 1 && !bossActive && !boss.enabled &&
+  if (active && !railMoving && currentGroup === 1 && !bossActive && !bossBriefingShown &&
       targets.filter(t => t.group === 1 && !t.civilian).every(t => !t.alive)) {
-    startBoss();
+    showBossBriefing();
   }
   for (const target of targets) {
     if (target.spawning && target.alive && currentGroup === 1 && !railMoving) {
