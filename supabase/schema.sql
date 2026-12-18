@@ -58,7 +58,7 @@ begin
      or p_stage < 1 or p_stage > 100 or p_kills < 0 or p_kills > 5000 then
     raise exception 'Invalid run statistics';
   end if;
-  select coalesce(raw_user_meta_data->>'nickname', split_part(email, '@', 1), 'PLAYER')
+  select coalesce(nullif(raw_user_meta_data->>'nickname',''), split_part(email, '@', 1), 'PLAYER')
     into v_nickname from auth.users where id = v_user_id;
   insert into public.leaderboard_entries(run_id,user_id,nickname,score,stage,kills)
     values(p_run_id,v_user_id,left(v_nickname,20),p_score,p_stage,p_kills)
