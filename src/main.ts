@@ -219,6 +219,7 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
     const medicCap = new pc.Entity('Medic field cap'); medicCap.addComponent('render',{type:'box',material:civilianCloth}); medicCap.setLocalScale(0.3,0.09,0.3); medicCap.setLocalPosition(0,1.72,0); root.addChild(medicCap);
     const chestCrossV = new pc.Entity('Medic chest cross vertical'); chestCrossV.addComponent('render',{type:'box',material:medicRed}); chestCrossV.setLocalScale(0.06,0.2,0.035); chestCrossV.setLocalPosition(0,1.08,0.16); root.addChild(chestCrossV);
     const chestCrossH = new pc.Entity('Medic chest cross horizontal'); chestCrossH.addComponent('render',{type:'box',material:medicRed}); chestCrossH.setLocalScale(0.18,0.06,0.035); chestCrossH.setLocalPosition(0,1.08,0.16); root.addChild(chestCrossH);
+    const medicPocket=new pc.Entity('Medic chest pocket');medicPocket.addComponent('render',{type:'box',material:medicWhite});medicPocket.setLocalScale(.22,.2,.05);medicPocket.setLocalPosition(.2,1.2,.17);root.addChild(medicPocket);
     const satchel = new pc.Entity('Medic first-aid satchel');
     satchel.addComponent('render', { type: 'box', material: propMetal });
     satchel.setLocalScale(0.28, 0.34, 0.16);
@@ -234,6 +235,7 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
     crossH.setLocalScale(0.17, 0.055, 0.025);
     crossH.setLocalPosition(-0.3, 1.04, 0.22);
     root.addChild(crossH);
+    const medicBadge=new pc.Entity('Medic shoulder badge');medicBadge.addComponent('render',{type:'box',material:medicRed});medicBadge.setLocalScale(.11,.11,.045);medicBadge.setLocalPosition(-.28,1.36,.16);root.addChild(medicBadge);
     const armband = new pc.Entity('Medic armband');
     armband.addComponent('render', { type: 'box', material: medicWhite });
     armband.setLocalScale(0.08, 0.13, 0.16);
@@ -849,6 +851,10 @@ function skin(list:Cosmetic[],id:string){return list.find(x=>x.id===id)||list[0]
 function updateCosmeticHud(){
  const o=skin(outfitSkins,equippedOutfit),g=skin(pistolSkins,equippedPistol);
  playerPortrait.style.setProperty('--uniform',o.color);playerPortrait.style.setProperty('--uniform-accent',o.accent);
+const svg=playerPortrait.querySelector('svg')!;
+svg.querySelector('#outfitDetails')?.remove();
+const details:Record<string,string>={"police":"<path d=\"M40 104L54 93L70 112L86 93L101 104L94 132L46 132Z\" fill=\"#18365b\" stroke=\"#91c8ff\" stroke-width=\"2\"/><path d=\"M61 111H79V128H61Z\" fill=\"#17212b\"/><path d=\"M48 124H92\" stroke=\"#d7e8f4\" stroke-width=\"3\"/>","urban":"<path d=\"M36 96L52 86L70 108L88 86L105 98L113 130L96 143L88 118H52L44 143L27 130Z\" fill=\"#343f4c\" stroke=\"#c5d2dc\" stroke-width=\"3\"/><path d=\"M53 108L70 124L87 108\" fill=\"none\" stroke=\"#d9e2e8\" stroke-width=\"4\"/><path d=\"M45 135H95M53 94L47 119M87 94L93 119\" stroke=\"#111820\" stroke-width=\"4\"/>","hazmat":"<path d=\"M42 38Q70 -2 98 38L94 81L105 99L126 137L101 149L91 121H49L39 149L14 137L35 99L46 81Z\" fill=\"#c49a24\" stroke=\"#f5e8a4\" stroke-width=\"3\"/><path d=\"M50 43Q70 24 90 43L87 69Q70 84 53 69Z\" fill=\"#28343b\" stroke=\"#f2e5a5\" stroke-width=\"3\"/><path d=\"M57 59H83V70H57Z\" fill=\"#8de4eb\"/><path d=\"M55 109H85V132H55Z\" fill=\"#e7d58a\" stroke=\"#6d5720\" stroke-width=\"3\"/>","stealth":"<path d=\"M39 52Q37 7 70 6Q104 8 101 52L92 82L111 99L127 139L100 150L88 119H52L40 150L13 139L29 99L49 82Z\" fill=\"#151c25\" stroke=\"#617080\" stroke-width=\"3\"/><path d=\"M48 46Q70 31 92 46L88 63H52Z\" fill=\"#060b11\"/><path d=\"M54 105L70 120L86 105M70 120V151\" stroke=\"#778899\" stroke-width=\"4\"/>","redline":"<path d=\"M36 96L52 82L70 105L88 82L105 96L128 133L103 150L90 119H50L37 150L12 133Z\" fill=\"#76232d\" stroke=\"#f1a0a0\" stroke-width=\"3\"/><path d=\"M43 24L70 9L97 24L92 51H48Z\" fill=\"#252b34\" stroke=\"#ef9a9a\" stroke-width=\"3\"/><path d=\"M49 42H91\" stroke=\"#e5b4b4\" stroke-width=\"5\"/><path d=\"M58 111L70 125L82 111\" fill=\"none\" stroke=\"#f1a0a0\" stroke-width=\"4\"/>"};
+const layer=document.createElementNS('http://www.w3.org/2000/svg','g');layer.setAttribute('id','outfitDetails');layer.innerHTML=details[equippedOutfit]||details.police;svg.appendChild(layer);
  pistolSkinArt.style.setProperty('--gun-color',g.color);pistolSkinArt.style.setProperty('--gun-accent',g.accent);
  playerPortrait.classList.toggle('in-cover',inCover);currencyHud.textContent=`GOLD ${walletGold}  ◆  DIAMANTES ${diamonds}`;
  playerPortrait.setAttribute('aria-label',`Protagonista ${o.name}, ${inCover?'em cover':'em pé'}`);
@@ -935,7 +941,7 @@ function chooseRoute(route: 'short' | 'long') {
   setCoverState(true);
   railMoving = true;
   railProgress = 0;
-  railFromZ = camera.getPosition().z; railFromX=camera.getPosition().x; railToX=route==='long'?3.25:-3.25;
+  railFromZ = camera.getPosition().z; railFromX=camera.getPosition().x; railToX=route==='long'?3.25:-3.25;setBranchWorld(route);
   for(const t of targets.filter(t=>t.group===1)){const p=t.entity.getPosition();const side=route==='long'?1:-1;t.entity.setPosition(side*(1.35+Math.abs(p.x)*.48),p.y,route==='long'?p.z-1.6:p.z+0.65);if(t.routeAffinity!=='both')t.entity.enabled=t.routeAffinity===route;}
   if (route === 'long') {
     railToZ = -6.6;
@@ -1038,7 +1044,7 @@ function shoot() {
   if (bestProp && bestPropDistance < bestDistance) { damageDestructibleProp(bestProp); return; }
   let medic: Target | null=null, medicDist=Infinity;
   for (const t of targets) { if(!t.civilian||!t.alive||!t.entity.enabled) continue; const v=t.torso.getPosition().clone().sub(playerShotStart); const d=v.length(); if(v.normalize().dot(direction)>0.968&&d<medicDist){medic=t;medicDist=d;} }
-  if(medic&&medicDist<bestDistance){ medic.alive=false; medic.deathTime=0; medic.deathVelocity=new pc.Vec3((Math.random()-0.5)*0.8,0.7,-0.2); medic.deathAngularVelocity=new pc.Vec3(0,0,90); medic.jointPose=medic.joints.map(()=> (Math.random()-0.5)*25); medic.jointVelocity=medic.joints.map(()=>0); lives=Math.max(0,lives-1); message.textContent='REFÉM ATINGIDO! KIT DE CURA PERDIDO · -1 VIDA'; if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;awardRunGold();} updateHud(); return; }
+  if(medic&&medicDist<bestDistance){ medic.alive=false; medic.deathTime=0; medic.deathVelocity=new pc.Vec3((Math.random()-.5)*.38,.22,-.08); medic.deathAngularVelocity=new pc.Vec3(0,0,0); medic.jointPose=medic.joints.map((_,i)=>i===0?-58:i===1?-82:i===2?24:i===3?18:i%2===0?48:-32); medic.jointVelocity=medic.joints.map(()=>0); lives=Math.max(0,lives-1); message.textContent='REFÉM ATINGIDO! KIT DE CURA PERDIDO · -1 VIDA'; if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;awardRunGold();} updateHud(); return; }
   if (bossActive && boss.enabled) {
     const weakPos = bossCoreGlow.getPosition();
     const bodyPos = bossBody.getPosition();
@@ -1192,7 +1198,7 @@ acceptBossBriefing.addEventListener('click', () => {
   canvas.requestPointerLock?.();
 });
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
-startButton.addEventListener('click', () => { runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { applyRandomEnvironment();runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 
@@ -1422,6 +1428,7 @@ app.on('update', (dt: number) => {
     }
     target.entity.setPosition(pos);
     const rotation = target.entity.getEulerAngles().clone();
+    if(target.civilian){const fall=pc.math.clamp(target.deathTime/.72,0,1);rotation.z=(target.deathVelocity.x>=0?1:-1)*82*(fall*fall*(3-2*fall));}
     rotation.x += target.deathAngularVelocity.x * dt;
     rotation.y += target.deathAngularVelocity.y * dt;
     rotation.z += target.deathAngularVelocity.z * dt;
