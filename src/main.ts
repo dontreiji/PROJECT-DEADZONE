@@ -628,7 +628,8 @@ let bossHP = 14, bossClock = 0, bossAttackClock = 2.5, bossAttackPhase = 0;
 let bossPhase: 'idle' | 'windup' | 'charge' | 'recovery' | 'vulnerable' = 'idle';
 let bossPhaseTime = 0, bossChargeFrom = new pc.Vec3(0, 0, -16), bossChargeTo = new pc.Vec3(2.3, 0, -13.7);
 let currentBossKind: 'titan'|'cerberus' = 'cerberus';
-let cerberusForm: 1|2 = 1, cerberusTransforming = false, cerberusTransformTime = 0, cerberusAttackHead = 0, cerberusAttackCount = 0;
+let cerberusForm: 1|2 = 1, cerberusTransforming = false, cerberusTransformTime = 0, cerberusAttackHead = 0, cerberusAttackCount = 0, cerberusEntering = false, cerberusEnterTime = 0;
+let bossAttackMarker:HTMLDivElement|null=null;
 const cerberusHeadGroups: {root:pc.Entity;mouth:pc.Entity;hp:number;maxHp:number;index:number}[] = [];
 let cerberusBody!:pc.Entity;
 const bossArms: pc.Entity[] = [];
@@ -712,6 +713,7 @@ const cerberusModel=new pc.Entity('CERBERUS three-headed hellhound');boss.addChi
 const cerberusHide=material(new pc.Color(.055,.025,.035),.82,.3),cerberusHide2=material(new pc.Color(.16,.045,.035),.72,.38);
 const cerberusEye=material(new pc.Color(1,.035,.005),.18,1);cerberusEye.emissive=new pc.Color(1,.015,.002);cerberusEye.emissiveIntensity=3;
 const cerberusMouth=material(new pc.Color(1,.12,.015),.2,.9);cerberusMouth.emissive=new pc.Color(1,.035,.005);cerberusMouth.emissiveIntensity=2.2;
+const cerberusBreathMats=[material(new pc.Color(1,.12,.015),.1,1),material(new pc.Color(.1,.65,1),.1,1),material(new pc.Color(.2,1,.12),.1,1)];cerberusBreathMats[0].emissive=new pc.Color(1,.04,.005);cerberusBreathMats[1].emissive=new pc.Color(.02,.3,1);cerberusBreathMats[2].emissive=new pc.Color(.08,1,.01);cerberusBreathMats.forEach(m=>m.emissiveIntensity=2.4);
 cerberusBody=new pc.Entity('CERBERUS muscular torso');cerberusBody.addComponent('render',{type:'capsule',material:cerberusHide});cerberusBody.setLocalScale(1.12,1.55,.92);cerberusBody.setLocalEulerAngles(90,0,0);cerberusBody.setLocalPosition(0,1.12,-.12);cerberusModel.addChild(cerberusBody);
 for(const x of [-.62,.62])for(const z of [-.48,.48]){const leg=new pc.Entity('CERBERUS leg');leg.addComponent('render',{type:'capsule',material:cerberusHide2});leg.setLocalScale(.34,.9,.34);leg.setLocalPosition(x,.52,z);cerberusModel.addChild(leg);const paw=new pc.Entity('CERBERUS clawed paw');paw.addComponent('render',{type:'box',material:cerberusHide});paw.setLocalScale(.48,.2,.42);paw.setLocalPosition(x,.12,z+.08);cerberusModel.addChild(paw);}
 const cerberusTail=new pc.Entity('CERBERUS tail');cerberusTail.addComponent('render',{type:'capsule',material:cerberusHide2});cerberusTail.setLocalScale(.16,.78,.16);cerberusTail.setLocalPosition(0,1.45,-.98);cerberusTail.setLocalEulerAngles(-42,0,0);cerberusModel.addChild(cerberusTail);
@@ -790,8 +792,10 @@ function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
  return true;
 }
 
+function showCerberusAttackMarker(head:pc.Entity){if(!bossAttackMarker){bossAttackMarker=document.createElement('div');bossAttackMarker.className='lock-warning melee-warning';appElement.appendChild(bossAttackMarker);}const screen=camera.camera!.worldToScreen(head.getPosition());bossAttackMarker.style.left=pc.math.clamp(screen.x,30,canvas.clientWidth-30)+'px';bossAttackMarker.style.top=pc.math.clamp(screen.y,30,canvas.clientHeight-30)+'px';}
+function clearBossAttackMarker(){bossAttackMarker?.remove();bossAttackMarker=null;}
 function beginCerberusEnrage(){
- cerberusForm=2;cerberusTransforming=true;cerberusTransformTime=0;bossHP=12;bossPhase='idle';bossPhaseTime=0;bossMusicTheme='cerberus';bossMusicMode=true;
+ cerberusForm=2;cerberusTransforming=true;cerberusTransformTime=0;bossHP=12;bossPhase='idle';bossPhaseTime=0;bossMusicTheme='cerberusEnraged';bossMusicMode=true;
  for(const head of cerberusHeadGroups)if(head.root.enabled){head.hp=6;head.maxHp=6;}
  bossPhaseLabel.textContent='FASE 02 // FÚRIA DAS DUAS CABEÇAS';bossHealthFill.style.width='100%';bossHealthText.textContent='12 / 12';
  bossArmorStatus.textContent='TRANSFORMAÇÃO — DUAS CABEÇAS RESTANTES EM FÚRIA';bossArmorStatus.style.color='#ff7777';
@@ -802,12 +806,12 @@ function startBoss() {
   bossMusicMode = true;bossMusicTheme=currentBossKind==='cerberus'?'cerberus':'titan';bossActive = true; boss.enabled = true;
   if(currentBossKind==='cerberus'){
     for(const child of boss.children)child.enabled=false;
-    cerberusModel.enabled=true;cerberusForm=1;cerberusTransforming=false;cerberusTransformTime=0;cerberusAttackHead=0;cerberusAttackCount=0;bossHP=3;
+    cerberusModel.enabled=true;cerberusForm=1;cerberusTransforming=false;cerberusTransformTime=0;cerberusAttackHead=0;cerberusAttackCount=0;cerberusEntering=true;cerberusEnterTime=0;clearBossAttackMarker();bossHP=3;
     cerberusHeadGroups.forEach(h=>{h.root.enabled=true;h.hp=3;h.maxHp=3;h.root.setLocalEulerAngles(0,0,0);h.root.setLocalPosition((h.index-1)*.72,2.28,.62);});
     bossHudName.textContent='CERBERUS // CÃO INFERNAL';bossPhaseLabel.textContent='FASE 01 // TRÊS CABEÇAS ATIVAS';
     bossArmorStatus.textContent='PONTOS FRACOS: MANDÍBULAS DURANTE A ABERTURA';bossArmorStatus.style.color='#ffd27a';
     bossHealthFill.style.width='100%';bossHealthText.textContent='3 / 3';bossHud.style.display='block';
-    boss.setPosition(0,0,-16);boss.setLocalScale(1,1,1);bossPhase='idle';bossPhaseTime=0;bossClock=0;
+    boss.setPosition(0,-1.35,-16);boss.setLocalScale(1,1,1);bossPhase='idle';bossPhaseTime=0;bossClock=0;
     return;
   }
   for(const child of boss.children)child.enabled=true;
@@ -973,9 +977,9 @@ function speakActionCallout() {
 function scheduleMusicStep(time: number, step: number, bpm: number, intensity: number, bossMode: boolean) {
   const beat = step % 16;
   if (bossMode) {
-    if(bossMusicTheme==='cerberus'){
-      const root=55,pattern=[0,0,7,3,10,7,5,1,0,0,12,10,7,5,3,1],sixteenth=60/bpm/4;
-      if(beat%4===0)musicKick(time,1.12);
+    if(bossMusicTheme!=='titan'){
+      const enraged=bossMusicTheme==='cerberusEnraged',root=enraged?65.41:55,pattern=[0,0,7,3,10,7,5,1,0,0,12,10,7,5,3,1],sixteenth=60/bpm/4;
+      if(beat%4===0)musicKick(time,1.12);if(enraged&&beat%2===0)musicKick(time,.52);
       if(beat===4||beat===12)musicNoiseHit(time,.32,.23,430,1.7);
       if(beat%2===1)musicNoiseHit(time,.045,.07,3900,.9);
       if(beat%4===2){const f=root*Math.pow(2,pattern[beat]/12);musicBass(time,f,sixteenth*3.2,1.25,true);musicTone(time,f*2.01,sixteenth*2.5,'sawtooth',.05,900);}
@@ -1041,7 +1045,7 @@ function updateProceduralMusic(dt: number) {
   if ((!active && !buffSelectionOpen) || !musicContext || !musicEnabled || musicContext.state !== 'running') return;
   const progression = Math.min(1, eliminated / 7 + (currentGroup ? 0.18 : 0));
   const bossMode = bossMusicMode || (bossActive && boss.enabled);
-  const targetBpm = bossMode ? 156 : 112 + progression * 32;
+  const targetBpm = bossMode ? (bossMusicTheme==='cerberusEnraged'?172:156) : 112 + progression * 32;
   musicBpm += (targetBpm - musicBpm) * Math.min(1, dt * 0.45);
   const intensity = bossMode ? 1 : 0.36 + progression * 0.54;
   const stepDuration = 60 / musicBpm / 4;
@@ -1612,7 +1616,8 @@ app.on('update', (dt: number) => {
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
     if(currentBossKind==='cerberus'){
-      if(cerberusTransforming){
+      if(cerberusEntering){cerberusEnterTime+=dt;const enter=Math.min(1,cerberusEnterTime/1.15),ease=enter*enter*(3-2*enter);boss.setPosition(0,-1.35*(1-ease),-16);cerberusHeadGroups.forEach((h,i)=>{if(h.root.enabled)h.root.setLocalEulerAngles(-12+Math.sin(cerberusEnterTime*9+i)*8,0,(i-1)*5);});if(cerberusEnterTime>=1.15){cerberusEntering=false;boss.setPosition(0,0,-16);cerberusHeadGroups.forEach(h=>h.root.setLocalEulerAngles(0,0,0));message.textContent='CERBERUS EMERGIU — TRÊS CABEÇAS, TRÊS PADRÕES DE ATAQUE!';}}
+      else if(cerberusTransforming){
         cerberusTransformTime+=dt;
         const t=Math.min(1,cerberusTransformTime/1.55),pulse=1+Math.sin(cerberusTransformTime*28)*.035;
         cerberusModel.setLocalScale(.9+t*.1*pulse,.9+t*.1*pulse,.9+t*.1*pulse);
@@ -1627,26 +1632,27 @@ app.on('update', (dt: number) => {
           if(!cerberusHeadGroups[cerberusAttackHead].root.enabled)cerberusAttackHead=liveHeads[cerberusAttackCount%liveHeads.length]?.index??0;
           bossPhase='windup';bossPhaseTime=0;
           const attackName=cerberusAttackHead===0?'BAFO INCENDIÁRIO':cerberusAttackHead===1?'URRO DE CHOQUE':'JATO DE ÁCIDO';
-          message.textContent='CERBERUS PREPARA '+attackName+' — ENTRE EM COVER!';
+          message.textContent='CERBERUS PREPARA '+attackName+' — ENTRE EM COVER!';showCerberusAttackMarker(cerberusHeadGroups[cerberusAttackHead].root);
         }else if(bossPhase==='windup'){
           const head=cerberusHeadGroups[cerberusAttackHead];
           if(head?.root.enabled){head.root.setLocalEulerAngles(-42*Math.min(1,bossPhaseTime/.82),0,0);head.mouth.setLocalScale(.28,.16,.12);}
-          if(bossPhaseTime>=.82){bossPhase='charge';bossPhaseTime=0;message.textContent='CERBERUS ATACA! COVER!';}
+          showCerberusAttackMarker(head.root);
+          if(bossPhaseTime>=.82){bossPhase='charge';bossPhaseTime=0;clearBossAttackMarker();message.textContent='CERBERUS ATACA! COVER!';}
         }else if(bossPhase==='charge'){
           const head=cerberusHeadGroups[cerberusAttackHead];
           if(head?.root.enabled)head.root.setLocalPosition((cerberusAttackHead-1)*.72,2.28+Math.sin(bossPhaseTime*25)*.08,1.02);
           if(bossPhaseTime>=.34){
             const headPos=head?.root.getPosition()??boss.getPosition();
-            spawnTracer(headPos,camera.getPosition().clone(),enemyTracerMat,.075,.16);
+            spawnTracer(headPos,camera.getPosition().clone(),cerberusBreathMats[cerberusAttackHead],.075,.16);
             if(!inCover){lives=Math.max(0,lives-1);message.textContent='ATAQUE DO CERBERUS ATINGIU VOCÊ! -1 VIDA';if(lives<=0)showRunEnd();updateHud();}
             else message.textContent='ATAQUE DO CERBERUS BLOQUEADO PELA COBERTURA!';
-            bossPhase='recovery';bossPhaseTime=0;cerberusAttackCount++;
+            clearBossAttackMarker();bossPhase='recovery';bossPhaseTime=0;cerberusAttackCount++;
           }
         }else if(bossPhase==='recovery'){
           const head=cerberusHeadGroups[cerberusAttackHead];
           if(head?.root.enabled){head.root.setLocalEulerAngles(0,0,0);head.root.setLocalPosition((cerberusAttackHead-1)*.72,2.28,.62);head.mouth.setLocalScale(.28,.075,.08);}
-          if(bossPhaseTime>=.62){bossPhase='vulnerable';bossPhaseTime=0;message.textContent=cerberusForm===1?'MANDÍBULA EXPOSTA — ATAQUE UMA DAS CABEÇAS!':'DUAS CABEÇAS EM FÚRIA — APROVEITE A ABERTURA!';}
-        }else if(bossPhase==='vulnerable'&&bossPhaseTime>=1.35){
+          clearBossAttackMarker();if(bossPhaseTime>=.62){bossPhase='vulnerable';bossPhaseTime=0;message.textContent=cerberusForm===1?'MANDÍBULA EXPOSTA — ATAQUE UMA DAS CABEÇAS!':'DUAS CABEÇAS EM FÚRIA — APROVEITE A ABERTURA!';}
+        }else if(bossPhase==='vulnerable'&&bossPhaseTime>=1.35){clearBossAttackMarker();
           bossPhase='idle';bossPhaseTime=0;cerberusHeadGroups.forEach(h=>{if(h.root.enabled)h.root.setLocalPosition((h.index-1)*.72,2.28,.62);});
           message.textContent='CERBERUS PREPARA O PRÓXIMO ATAQUE...';
         }
