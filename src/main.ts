@@ -50,8 +50,21 @@ const app = new pc.Application(canvas, {
 });
 app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
 app.setCanvasResolution(pc.RESOLUTION_AUTO);
-app.scene.ambientLight = new pc.Color(0.42, 0.46, 0.5);
+app.scene.ambientLight = new pc.Color(0.62, 0.66, 0.7);
+app.scene.gammaCorrection = pc.GAMMA_SRGB;
+app.scene.toneMapping = pc.TONEMAP_ACES;
+app.scene.exposure = 1.28;
 app.start();
+
+// Three-point lighting: neutral key, cool fill and a broad forward wash.
+// This replaces the old ambient-only look that crushed shadows and flattened forms.
+function addSceneLight(name:string,type:number,color:pc.Color,intensity:number,position:pc.Vec3,angles:pc.Vec3,range=30,shadows=false){
+ const e=new pc.Entity(name);e.addComponent('light',{type,color,intensity,range,castShadows:shadows,shadowResolution:1024});
+ e.setPosition(position);e.setEulerAngles(angles.x,angles.y,angles.z);app.root.addChild(e);return e;
+}
+const keyLight=addSceneLight('Warm cinematic key light',pc.LIGHTTYPE_DIRECTIONAL,new pc.Color(1,.91,.78),2.15,new pc.Vec3(0,8,4),new pc.Vec3(38,-24,0),30,true);
+const fillLight=addSceneLight('Cool soft fill light',pc.LIGHTTYPE_DIRECTIONAL,new pc.Color(.62,.78,1),.82,new pc.Vec3(0,5,0),new pc.Vec3(18,145,0));
+const stageWash=addSceneLight('Forward stage wash',pc.LIGHTTYPE_POINT,new pc.Color(.62,.78,1),1.25,new pc.Vec3(0,3.8,-10),new pc.Vec3(0,0,0),26,false);
 
 const camera = new pc.Entity('Camera');
 camera.addComponent('camera', { clearColor: new pc.Color(0.035, 0.055, 0.07), fov: 68 });
@@ -63,7 +76,7 @@ app.root.addChild(camera);
 // later be re-parented to WebXR controller/head transforms.
 const firstPersonRig=new pc.Entity('First person arms and weapon rig');
 camera.addChild(firstPersonRig);
-const sleeveMat=material(new pc.Color(0.075,0.16,0.29),0.12,0.42);
+const sleeveMat=material(new pc.Color(0.12,0.25,0.43),0.12,0.42);
 const gloveMat=material(new pc.Color(0.12,0.15,0.18),0.18,0.38);
 const skinMat=material(new pc.Color(0.58,0.38,0.27),0.02,0.28);
 const weaponMetal=material(new pc.Color(0.22,0.27,0.31),0.88,0.82);
@@ -72,19 +85,22 @@ const weaponGrip=material(new pc.Color(0.055,0.07,0.085),0.12,0.3);
 function rigBox(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:pc.StandardMaterial){
  const e=new pc.Entity(name);e.addComponent('render',{type:'box',material:mat});e.setLocalPosition(pos);e.setLocalScale(scale);parent.addChild(e);return e;
 }
+function rigCapsule(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:pc.StandardMaterial){
+ const e=new pc.Entity(name);e.addComponent('render',{type:'capsule',material:mat});e.setLocalPosition(pos);e.setLocalScale(scale);parent.addChild(e);return e;
+}
 function rigSphere(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:pc.StandardMaterial){
  const e=new pc.Entity(name);e.addComponent('render',{type:'sphere',material:mat});e.setLocalPosition(pos);e.setLocalScale(scale);parent.addChild(e);return e;
 }
 const leftArm=new pc.Entity('Left forearm and hand');leftArm.setLocalPosition(-0.31,-0.31,-0.57);leftArm.setLocalEulerAngles(-8,8,12);firstPersonRig.addChild(leftArm);
-rigBox(leftArm,'Left blue uniform sleeve',new pc.Vec3(0,-0.035,0.15),new pc.Vec3(.19,.2,.48),sleeveMat);
+rigCapsule(leftArm,'Left rounded uniform sleeve',new pc.Vec3(0,-0.035,0.15),new pc.Vec3(.2,.48,.2),sleeveMat);
 rigBox(leftArm,'Left cuff',new pc.Vec3(0,-.02,-.075),new pc.Vec3(.195,.205,.075),weaponEdge);
-rigBox(leftArm,'Left palm',new pc.Vec3(0,.015,-.13),new pc.Vec3(.17,.105,.17),gloveMat);
-for(let f=0;f<4;f++)rigBox(leftArm,'Left gloved finger '+f,new pc.Vec3(-.06+f*.04,-.015,-.22),new pc.Vec3(.032,.065,.12),gloveMat);
+rigCapsule(leftArm,'Left padded glove palm',new pc.Vec3(0,.015,-.13),new pc.Vec3(.17,.15,.17),gloveMat);
+for(let f=0;f<4;f++)rigCapsule(leftArm,'Left rounded gloved finger '+f,new pc.Vec3(-.06+f*.04,-.015,-.22),new pc.Vec3(.034,.13,.034),gloveMat);
 const rightArm=new pc.Entity('Right forearm and firing hand');rightArm.setLocalPosition(.36,-.32,-.59);rightArm.setLocalEulerAngles(-4,-5,-8);firstPersonRig.addChild(rightArm);
-rigBox(rightArm,'Right blue uniform sleeve',new pc.Vec3(0,-.035,.16),new pc.Vec3(.2,.21,.5),sleeveMat);
+rigCapsule(rightArm,'Right rounded uniform sleeve',new pc.Vec3(0,-.035,.16),new pc.Vec3(.21,.5,.21),sleeveMat);
 rigBox(rightArm,'Right cuff',new pc.Vec3(0,-.015,-.075),new pc.Vec3(.205,.21,.075),weaponEdge);
-rigBox(rightArm,'Right palm',new pc.Vec3(0,.015,-.16),new pc.Vec3(.16,.11,.19),gloveMat);
-for(let f=0;f<4;f++)rigBox(rightArm,'Right gripping finger '+f,new pc.Vec3(-.06+f*.04,-.025,-.25),new pc.Vec3(.034,.06,.13),gloveMat);
+rigCapsule(rightArm,'Right padded firing glove',new pc.Vec3(0,.015,-.16),new pc.Vec3(.17,.16,.2),gloveMat);
+for(let f=0;f<4;f++)rigCapsule(rightArm,'Right rounded gripping finger '+f,new pc.Vec3(-.06+f*.04,-.025,-.25),new pc.Vec3(.035,.13,.035),gloveMat);
 const firstPersonGun=new pc.Entity('Equipped metallic pistol');firstPersonGun.setLocalPosition(.055,.095,-.29);firstPersonGun.setLocalEulerAngles(0,0,0);rightArm.addChild(firstPersonGun);
 rigBox(firstPersonGun,'Pistol slide',new pc.Vec3(0,.075,-.15),new pc.Vec3(.115,.105,.43),weaponMetal);
 rigBox(firstPersonGun,'Pistol upper chrome rail',new pc.Vec3(0,.132,-.15),new pc.Vec3(.105,.018,.37),weaponEdge);
@@ -98,7 +114,7 @@ const weaponMuzzleFlash=new pc.Entity('First person muzzle flash');weaponMuzzleF
 function rigCylinder(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:pc.StandardMaterial){const e=new pc.Entity(name);e.addComponent('render',{type:'cylinder',material:mat});e.setLocalPosition(pos);e.setLocalScale(scale);e.setLocalEulerAngles(90,0,0);parent.addChild(e);return e;}
 const sniperModel=new pc.Entity('Precision rifle prototype');sniperModel.setLocalPosition(.015,.105,-.3);rightArm.addChild(sniperModel);
 rigBox(sniperModel,'Sniper receiver',new pc.Vec3(0,.055,-.16),new pc.Vec3(.14,.14,.42),weaponMetal);rigBox(sniperModel,'Sniper stock',new pc.Vec3(0,.015,.17),new pc.Vec3(.13,.16,.36),weaponGrip);
-rigCylinder(sniperModel,'Sniper barrel',new pc.Vec3(0,.07,-.55),new pc.Vec3(.045,.045,.76),weaponEdge);rigCylinder(sniperModel,'Sniper scope',new pc.Vec3(0,.205,-.16),new pc.Vec3(.055,.055,.31),weaponGrip);rigCylinder(sniperModel,'Scope lens',new pc.Vec3(0,.205,-.325),new pc.Vec3(.061,.061,.018),jewelMat);sniperModel.enabled=false;
+rigCylinder(sniperModel,'Sniper barrel',new pc.Vec3(0,.07,-.55),new pc.Vec3(.045,.045,.76),weaponEdge);rigCylinder(sniperModel,'Sniper scope',new pc.Vec3(0,.205,-.16),new pc.Vec3(.055,.055,.31),weaponGrip);rigCylinder(sniperModel,'Scope lens',new pc.Vec3(0,.205,-.325),new pc.Vec3(.061,.061,.018),weaponEdge);sniperModel.enabled=false;
 const shotgunModel=new pc.Entity('Tactical shotgun prototype');shotgunModel.setLocalPosition(.015,.105,-.3);rightArm.addChild(shotgunModel);
 rigBox(shotgunModel,'Shotgun receiver',new pc.Vec3(0,.045,-.12),new pc.Vec3(.16,.15,.34),weaponMetal);rigBox(shotgunModel,'Shotgun stock',new pc.Vec3(0,.015,.17),new pc.Vec3(.13,.17,.36),weaponGrip);
 rigCylinder(shotgunModel,'Shotgun barrel left',new pc.Vec3(-.045,.07,-.52),new pc.Vec3(.045,.045,.55),weaponEdge);rigCylinder(shotgunModel,'Shotgun barrel right',new pc.Vec3(.045,.07,-.52),new pc.Vec3(.045,.045,.55),weaponEdge);rigCylinder(shotgunModel,'Shotgun magazine tube',new pc.Vec3(0,-.015,-.48),new pc.Vec3(.052,.052,.48),weaponMetal);rigBox(shotgunModel,'Shotgun pump',new pc.Vec3(0,.025,-.34),new pc.Vec3(.19,.13,.2),weaponGrip);shotgunModel.enabled=false;
@@ -118,11 +134,15 @@ function animateFirstPersonRig(dt:number){
 
 function material(color: pc.Color, metalness = 0, gloss = 0.35) {
   const m = new pc.StandardMaterial();
-  m.diffuse = color; m.metalness = metalness; m.shininess = gloss * 100; m.update();
+  m.diffuse = color; m.metalness = metalness; m.shininess = gloss * 100;
+  m.useMetalness = true;
+  // Small ambient lift keeps dark surfaces readable without making them glow.
+  m.emissive = new pc.Color(color.r*.035,color.g*.035,color.b*.035);
+  m.update();
   return m;
 }
-const concrete = material(new pc.Color(0.22, 0.26, 0.28));
-const wallMat = material(new pc.Color(0.12, 0.17, 0.2));
+const concrete = material(new pc.Color(0.34, 0.38, 0.4),0.08,0.42);
+const wallMat = material(new pc.Color(0.22, 0.27, 0.31),0.12,0.48);
 
 function createFabricTexture(){
  const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
@@ -263,8 +283,14 @@ function applyRandomEnvironment(){
   add('Biome small environmental prop',x,.35+Math.random()*.35,z,.22+Math.random()*.25,.5+Math.random()*.7,.2+Math.random()*.25,i%3===0?glow:detail,i%4===0?'cylinder':'box');
  }
  if(idx===6){add('Club DJ stage',0,.45,-19,4.5,.9,1.2,base);add('Club subwoofer left',-4,1.2,-18,1.2,2.4,.8,detail);add('Club subwoofer right',4,1.2,-18,1.2,2.4,.8,detail);for(const z of [-5,-9,-13,-17]){add('Neon magenta beam',-4.8,3,z,.08,.08,3,glow);add('Neon cyan beam',4.8,3,z,.08,.08,3,detail);}add('Disco sphere',0,3.4,-8,.8,.8,.8,glow,'sphere');}
- app.scene.ambientLight=idx===3?new pc.Color(.62,.48,.32):idx===6?new pc.Color(.18,.2,.35):idx===2?new pc.Color(.28,.42,.5):new pc.Color(.42,.46,.5);
- camera.camera!.clearColor=idx===3?new pc.Color(.42,.27,.16):idx===6?new pc.Color(.025,.018,.08):idx===2?new pc.Color(.015,.065,.1):new pc.Color(.035,.055,.07);
+ // Keep every biome legible while preserving its own color identity.
+ app.scene.ambientLight=idx===3?new pc.Color(.72,.59,.43):idx===6?new pc.Color(.4,.34,.56):idx===2?new pc.Color(.53,.66,.76):idx===1?new pc.Color(.66,.6,.52):new pc.Color(.62,.66,.7);
+ stageWash.light!.color=idx===3?new pc.Color(1,.68,.38):idx===6?new pc.Color(.58,.36,1):idx===2?new pc.Color(.25,.8,1):idx===1?new pc.Color(1,.78,.5):new pc.Color(.68,.82,1);
+ stageWash.light!.intensity=idx===6?1.7:1.35;
+ camera.camera!.clearColor=idx===3?new pc.Color(.32,.22,.14):idx===6?new pc.Color(.075,.045,.12):idx===2?new pc.Color(.035,.1,.15):new pc.Color(.07,.085,.1);
+ // Emissive trim makes signage, lamps and environmental accents read at a glance.
+ glow.emissive=new pc.Color(glow.diffuse.r*.9,glow.diffuse.g*.9,glow.diffuse.b*.9);glow.update();
+ detail.emissive=new pc.Color(detail.diffuse.r*.08,detail.diffuse.g*.08,detail.diffuse.b*.08);detail.update();
  message.textContent='NOVA OPERAÇÃO: '+name;
 }
 function setBranchWorld(route:'short'|'long'){
