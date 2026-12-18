@@ -144,7 +144,7 @@ makeDestructibleProp(-3.15, -17.2, true);
 makeDestructibleProp(3.15, -19.5);
 
 type Target = {
-  entity: pc.Entity; alive: boolean; elite: boolean; civilian: boolean;
+  entity: pc.Entity; alive: boolean; elite: boolean; civilian: boolean; archetype: 'soldier'|'brute'|'scout'|'swarm'; hp:number; routeAffinity:'both'|'short'|'long';
   head: pc.Entity; torso: pc.Entity; headJoint: pc.Entity;
   joints: pc.Entity[]; deathTime: number; headshot: boolean; group: number; spawnTime: number;
   spawnFrom: pc.Vec3; spawnTo: pc.Vec3; spawnWait: number; spawnElapsed: number; spawning: boolean;
@@ -159,15 +159,16 @@ function makeLimb(parent: pc.Entity, name: string, y: number, length: number, ma
   part.setLocalScale(width, length * 0.5, width);
   part.setLocalPosition(0, y, 0); parent.addChild(part); return part;
 }
-function makeTarget(x: number, y: number, z: number, elite = false, civilian = false) {
+function makeTarget(x: number, y: number, z: number, elite = false, civilian = false, archetype: 'soldier'|'brute'|'scout'|'swarm' = elite?'brute':'soldier', routeAffinity:'both'|'short'|'long'='both') {
   const root = new pc.Entity(civilian ? 'Civilian' : elite ? 'Elite hostile' : 'Hostile');
   root.setPosition(x, y, z); app.root.addChild(root);
-  const uniform = civilian ? medicWhite : elite ? gold : red;
+  const uniform = civilian ? medicWhite : archetype==='swarm' ? green : archetype==='scout' ? material(new pc.Color(.12,.48,.62),.2,.6) : elite ? gold : red;
+  if(archetype==='swarm')root.setLocalScale(.48,.48,.48);else if(archetype==='scout')root.setLocalScale(.88,1.04,.88);else if(archetype==='brute')root.setLocalScale(1.18,1.12,1.12);
   const torso = new pc.Entity('Torso');
   torso.addComponent('render', { type: 'capsule', material: uniform });
   torso.setLocalScale(elite ? 0.46 : 0.4, 0.48, 0.28); torso.setLocalPosition(0, 1.05, 0); root.addChild(torso);
   const neck = new pc.Entity('Neck'); neck.setLocalPosition(0, 1.48, 0); root.addChild(neck);
-  const head = new pc.Entity('Head'); head.addComponent('render', { type: 'sphere', material: headMat });
+  const head = new pc.Entity(archetype==='swarm'?'Parasite head':'Head'); head.addComponent('render', { type: 'sphere', material: archetype==='swarm'?green:headMat });
   head.setLocalScale(0.27, 0.29, 0.27); head.setLocalPosition(0, 0.22, 0); neck.addChild(head);
   if (civilian) {
     const medicCap = new pc.Entity('Medic field cap'); medicCap.addComponent('render',{type:'box',material:civilianCloth}); medicCap.setLocalScale(0.3,0.09,0.3); medicCap.setLocalPosition(0,1.72,0); root.addChild(medicCap);
@@ -226,9 +227,20 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
     weapon = new pc.Entity('No weapon');
     root.addChild(weapon);
   }
+
+  if(!civilian&&archetype!=='swarm'){
+    const armorMat=archetype==='brute'?propMetal:archetype==='scout'?green:coverMat;
+    const pad=new pc.Entity('Distinctive shoulder armor');pad.addComponent('render',{type:'box',material:armorMat});pad.setLocalScale(archetype==='brute'?.38:.29,.2,.34);pad.setLocalPosition(-.3,1.38,.02);root.addChild(pad);
+    const helmet=new pc.Entity('Distinctive combat helmet');helmet.addComponent('render',{type:'sphere',material:armorMat});helmet.setLocalScale(archetype==='brute'?.34:.29,.16,.31);helmet.setLocalPosition(0,1.72,0);root.addChild(helmet);
+    if(archetype==='brute'){const plate=new pc.Entity('Heavy chest plate');plate.addComponent('render',{type:'box',material:propMetal});plate.setLocalScale(.48,.42,.12);plate.setLocalPosition(0,1.08,.18);root.addChild(plate);}
+  }
+  if(archetype==='swarm'){
+    for(let i=0;i<4;i++){const seg=new pc.Entity('Parasite segmented body');seg.addComponent('render',{type:'sphere',material:i%2?green:red});seg.setLocalScale(.24-i*.025,.19-i*.018,.27);seg.setLocalPosition(0,.92,-.28-i*.22);root.addChild(seg);}
+    for(const side of [-1,1]){const eye=new pc.Entity('Bioluminescent eye');eye.addComponent('render',{type:'sphere',material:medicRed});eye.setLocalScale(.07,.07,.045);eye.setLocalPosition(side*.11,1.23,.2);root.addChild(eye);}
+  }
   const group = z > -9 ? 0 : 1;
   root.enabled = group === 0;
-  targets.push({ entity: root, alive: true, elite, civilian, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false, weapon, rightShoulder, rightElbow,
+  targets.push({ entity: root, alive: true, elite, civilian, archetype, hp:archetype==='swarm'?3:archetype==='brute'?2:1, routeAffinity, head, torso, headJoint: neck, joints, deathTime: 0, headshot: false, group, spawnTime: 0, spawnFrom: new pc.Vec3(x, y, z), spawnTo: new pc.Vec3(x, y, z), spawnWait: 0, spawnElapsed: 0, spawning: false, weapon, rightShoulder, rightElbow,
     deathVelocity: new pc.Vec3(), deathAngularVelocity: new pc.Vec3(), jointPose: [], jointVelocity: [] });
 }
 makeTarget(-2.1, 0, -3.8);
@@ -237,8 +249,13 @@ makeTarget(0.2, 0, -8.2, true);
 makeTarget(-2.6, 0, -10.2);
 makeTarget(2.5, 0, -12.2);
 makeTarget(-0.2, 0, -14.2, false, true);
-makeTarget(2.8, 0, -16.4);
+makeTarget(2.8, 0, -16.4, false, false, 'scout');
 makeTarget(-2.4, 0, -18.2);
+makeTarget(-3.0,0,-11.3,false,false,'swarm','short');
+makeTarget(-2.4,0,-13.0,false,false,'swarm','short');
+makeTarget(3.0,0,-11.8,true,false,'brute','long');
+makeTarget(2.5,0,-15.0,false,false,'scout','long');
+makeTarget(3.1,0,-17.0,false,false,'swarm','long');
 
 // Physical 3D route targets: green with one bar = short; amber with three = long.
 const routePlaques: { route: 'short' | 'long'; entity: pc.Entity; position: pc.Vec3 }[] = [];
@@ -304,7 +321,7 @@ function playPlayerShotFeedback() {
   window.setTimeout(() => muzzleFlashOverlay.classList.remove('flash'), 105);
 }
 for (const target of targets) {
-  if (target.civilian) continue;
+  if (target.civilian || target.archetype==='swarm') continue;
   aiStates.set(target, { phase: 'advance', timer: 0, origin: target.entity.getPosition().clone(),
     destination: target.entity.getPosition().clone(), attackCooldown: 1.8 + Math.random() * 1.5 });
 }
@@ -737,7 +754,7 @@ shopButton.addEventListener('click',openShop);document.querySelector<HTMLButtonE
 let runBuffs=new Set<string>(),runFinished=false,buffSelectionOpen=false;
 let reloadSpeedMultiplier=1,scoreMultiplier=1,bossDamage=1,bonusRunGold=0;
 let reloading = false;
-let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6;
+let currentGroup = 0, railMoving = false, railProgress = 0, railDuration = 4.2, railFromZ = 5.8, railToZ = -6.6, railFromX=0,railToX=0;
 let waitingForRoute = false, railCurveX = 0, railCurveY = 0, railPitch = 0;
 let coverLane: -1 | 1 = 1, medicRewardProcessed = false, reloadCalloutAt = 0;
 let selectedRoute: 'short' | 'long' = 'short';
@@ -818,7 +835,8 @@ function showBuffSelection(segment:number,after:()=>void){
 }
 function updateHud() {
   renderAmmoRack();
-  stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7<br>PONTUAÇÃO: ${score}<br>SUPRIMENTOS: ${coins}<br>MUNIÇÃO: ${ammo} / ∞`;
+  const remaining=targets.filter(t=>t.alive&&!t.civilian&&(t.group===currentGroup)&&(currentGroup!==1||t.routeAffinity==='both'||t.routeAffinity===selectedRoute)).length;
+  stats.innerHTML = `VIDAS: ${lives}<br>AMEAÇAS: ${remaining}<br>PONTUAÇÃO: ${score}<br>SUPRIMENTOS: ${coins}<br>MUNIÇÃO: ${ammo} / ∞`;
   updateCosmeticHud();
   bossHud.style.display = bossActive ? 'block' : 'none';
   bossHealthFill.style.width = `${Math.max(0, bossHP / 14) * 100}%`;
@@ -872,17 +890,18 @@ function chooseRoute(route: 'short' | 'long') {
   setCoverState(true);
   railMoving = true;
   railProgress = 0;
-  railFromZ = camera.getPosition().z;
+  railFromZ = camera.getPosition().z; railFromX=camera.getPosition().x; railToX=route==='long'?3.25:-3.25;
+  for(const t of targets.filter(t=>t.group===1)){const p=t.entity.getPosition();const side=route==='long'?1:-1;t.entity.setPosition(side*(1.35+Math.abs(p.x)*.48),p.y,route==='long'?p.z-1.6:p.z+0.65);if(t.routeAffinity!=='both')t.entity.enabled=t.routeAffinity===route;}
   if (route === 'long') {
     railToZ = -6.6;
-    railDuration = 7.0;
-    railCurveX = 2.8; railCurveY = 0.72; railPitch = -5.5;
+    railDuration = 4.8;
+    railCurveX = 1.05; railCurveY = 1.05; railPitch = -8.0;
     longRouteRewardPending = true;
     message.textContent = 'ROTA LONGA — EXPLORAÇÃO E RECOMPENSA EXTRA';
   } else {
     railToZ = -6.6;
-    railDuration = 3.8;
-    railCurveX = -1.25; railCurveY = -0.48; railPitch = 4.0;
+    railDuration = 3.4;
+    railCurveX = -0.85; railCurveY = 0.72; railPitch = 7.0;
     longRouteRewardPending = false;
     message.textContent = 'ROTA CURTA — AVANÇO RÁPIDO';
   }
@@ -1004,6 +1023,7 @@ function shoot() {
     }
   }
   if (best && bestZone) {
+    if(best.hp>1){best.hp--;message.textContent=best.archetype==='swarm'?`PARASITA FERIDO — ${best.hp} IMPACTOS RESTANTES`:`BLINDAGEM DANIFICADA — ${best.hp} IMPACTOS RESTANTES`;updateHud();return;}
     best.alive = false; best.deathTime = 0; best.headshot = bestZone === 'head';
     const fallSide = Math.random() < 0.5 ? -1 : 1;
     best.deathVelocity = new pc.Vec3((Math.random() - 0.5) * 1.25, 1.25 + Math.random() * 0.75, -0.35 - Math.random() * 0.45);
@@ -1204,15 +1224,16 @@ app.on('update', (dt: number) => {
     railProgress = Math.min(1, railProgress + dt / railDuration);
     const eased = railProgress * railProgress * (3 - 2 * railProgress);
     const wave=Math.sin(eased*Math.PI);
-    camera.setPosition(Math.sin(eased*Math.PI)*railCurveX,(inCover?1.08:1.65)+wave*railCurveY,railFromZ+(railToZ-railFromZ)*eased);
+    const hop=Math.sin(eased*Math.PI*3)*Math.sin(eased*Math.PI)*.28;
+    camera.setPosition(railFromX+(railToX-railFromX)*eased+Math.sin(eased*Math.PI)*railCurveX,(inCover?1.08:1.65)+wave*railCurveY+Math.max(0,hop),railFromZ+(railToZ-railFromZ)*eased);
     camera.setEulerAngles(pitch+wave*railPitch,yaw,0);
     if (railProgress >= 1) {
       railMoving = false;
       railCurveX=0; railCurveY=0; railPitch=0;
-      camera.setPosition(inCover?coverLane*1.42:0,inCover?1.08:1.65,railToZ); camera.setEulerAngles(pitch,yaw,0);
+      camera.setPosition(railToX+(inCover?coverLane*0.65:0),inCover?1.08:1.65,railToZ); camera.setEulerAngles(pitch,yaw,0);
       currentGroup = 1;
       if (longRouteRewardPending) { score += 500; longRouteRewardPending = false; message.textContent = 'ROTA LONGA CONCLUÍDA — BÔNUS DE EXPLORAÇÃO +500'; }
-      const reinforcements = targets.filter(t => t.group === 1);
+      const reinforcements = targets.filter(t => t.group === 1 && (t.routeAffinity==='both'||t.routeAffinity===selectedRoute));
       reinforcements.forEach((t, i) => {
         const finalPosition = t.entity.getPosition().clone();
         const side = finalPosition.x >= 0 ? 1 : -1;
@@ -1234,7 +1255,7 @@ app.on('update', (dt: number) => {
     showBuffSelection(0,()=>{runBuffs.add('segment0-picked');waitingForRoute=true;routePlaques.forEach(p=>p.entity.enabled=true);message.textContent='ATIRE NA PLACA VERDE: ROTA CURTA | DOURADA: ROTA LONGA';});
   }
   if (active && !railMoving && currentGroup === 1 && !bossActive && !bossBriefingShown && !runBuffs.has('segment1-picked') &&
-      targets.filter(t => t.group === 1 && !t.civilian).every(t => !t.alive)) {
+      targets.filter(t => t.group === 1 && (t.routeAffinity==='both'||t.routeAffinity===selectedRoute) && !t.civilian).every(t => !t.alive)) {
     showBuffSelection(1,()=>{runBuffs.add('segment1-picked');completeMedicRescue();showBossBriefing();});
   }
   for (const target of targets) {
@@ -1256,11 +1277,15 @@ app.on('update', (dt: number) => {
       }
     }
     if (target.civilian && target.alive && target.entity.enabled && !target.spawning && active && !railMoving && !waitingForRoute) {
-      const wave = Math.sin(performance.now() / 210) * 13;
-      target.rightShoulder.setLocalEulerAngles(-22 + wave, 0, -10);
-      target.rightElbow.setLocalEulerAngles(-38 + wave * 0.35, 0, 0);
+      const t=performance.now()/1000,wave=Math.sin(t*3.2)*8;
+      target.rightShoulder.setLocalEulerAngles(-18+wave,0,-12+Math.sin(t*1.8)*4);
+      target.rightElbow.setLocalEulerAngles(-32+Math.sin(t*3.2+.8)*5,0,0);
+      target.headJoint.setLocalEulerAngles(Math.sin(t*1.3)*3,Math.sin(t*.8)*8,0);
     }
-    if (target.alive && target.entity.enabled && !target.civilian && !target.spawning && active && !railMoving && !waitingForRoute) {
+    if(target.alive&&target.entity.enabled&&target.archetype==='swarm'&&!target.spawning&&active&&!railMoving&&!waitingForRoute){
+      const p=target.entity.getPosition();const t=performance.now()/1000;target.entity.setPosition(p.x+Math.sin(t*10+p.z)*dt*.22,Math.max(0,p.y)+Math.sin(t*12+p.x)*dt*.12,p.z);target.entity.setEulerAngles(0,Math.sin(t*7+p.x)*18,Math.sin(t*9+p.z)*9);
+    }
+    if (target.alive && target.entity.enabled && !target.civilian && target.archetype!=='swarm' && !target.spawning && active && !railMoving && !waitingForRoute) {
       const ai = aiStates.get(target);
       if (ai) {
         ai.timer += dt;
@@ -1341,7 +1366,7 @@ app.on('update', (dt: number) => {
     if (target.alive || !target.entity.enabled) { if (!target.alive) clearLockWarning(target); continue; }
     target.deathTime += dt;
     const pos = target.entity.getPosition().clone();
-    target.deathVelocity.y -= 9.8 * dt;
+    target.deathVelocity.y -= (target.civilian?7.8:9.8) * dt;
     pos.add(target.deathVelocity.clone().mulScalar(dt));
     if (pos.y < 0) {
       pos.y = 0;
@@ -1355,7 +1380,7 @@ app.on('update', (dt: number) => {
     rotation.x += target.deathAngularVelocity.x * dt;
     rotation.y += target.deathAngularVelocity.y * dt;
     rotation.z += target.deathAngularVelocity.z * dt;
-    target.deathAngularVelocity.mulScalar(Math.exp(-dt * (pos.y <= 0.001 ? 3.8 : 0.72)));
+    target.deathAngularVelocity.mulScalar(Math.exp(-dt * (pos.y <= 0.001 ? (target.civilian?6.2:3.8) : 0.72)));
     target.entity.setEulerAngles(rotation);
     // Spring-damped joints preserve articulation while limbs swing, collide with their limits,
     // and settle into a varied pose instead of snapping to a fixed death animation.
