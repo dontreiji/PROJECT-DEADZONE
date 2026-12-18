@@ -736,6 +736,7 @@ async function showBossBriefing() {
   if (bossBriefingShown || bossActive) return;
   bossBriefingShown = true;
   bossBriefingOpen = true;
+  stageClearReward.textContent='';
   const stage=Number(localStorage.getItem('deadzoneStage')||'1');
   currentBossKind=developerBossOverride??bossForStage(stage,firstBossChoice,bossProgress.defeated.length?bossProgress.defeated:['cerberus']);
   bossMusicTheme=currentBossKind; 
@@ -1230,7 +1231,7 @@ function updateBossChoiceUI(){
  if(!unlocked.length){const o=document.createElement('option');o.value='cerberus';o.textContent='DERROTE UM CHEFÃO PARA DESBLOQUEAR A ESCOLHA';bossFirstChoice.appendChild(o);bossFirstChoice.disabled=true;bossRelicStatus.textContent='RELÍQUIAS: NENHUMA';return;}
  for(const id of unlocked){const o=document.createElement('option');o.value=id;o.textContent=id==='cerberus'?'CERBERUS':'TITAN-01';bossFirstChoice.appendChild(o);}
  bossFirstChoice.disabled=false;
- if(!unlocked.includes(firstBossChoice))firstBossChoice=unlocked[0];
+ if(!unlocked.includes(firstBossChoice)){firstBossChoice=unlocked[0];localStorage.setItem('deadzoneFirstBoss',firstBossChoice);}
  bossFirstChoice.value=firstBossChoice;
  const relics=bossProgress.abilities.map(id=>id==='cerberus_hunt'?'NÚCLEO DE CAÇA (+1 DANO A CHEFES)':'REATOR DE EMERGÊNCIA (+1 VIDA INICIAL)');bossRelicStatus.textContent='RELÍQUIAS: '+(relics.join(' · ')||'NENHUMA');
 }
@@ -1697,7 +1698,7 @@ if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostna
     const kind=button.dataset.boss as BossId;developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;bossBriefingOpen=false;bossActive=false;active=false;deploymentActive=false;deploymentOverlay.style.display='none';intro.style.display='none';applyRandomEnvironment();void startProceduralMusic();void showBossBriefing();
   }));
 }
-if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
+if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
   (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void; forceCerberusEncounter: () => void; forceBossEncounter: (kind:BossId) => void; damageCerberusHead: (index:number) => void } }).__DEADZONE_TEST__ = {
     forceRunEnd: () => showRunEnd(),
     forceBossEncounter: (kind:BossId) => { developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;void showBossBriefing(); },
