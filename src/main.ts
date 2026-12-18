@@ -20,6 +20,7 @@ const musicToggle = document.querySelector<HTMLButtonElement>('#musicToggle')!;
 const musicVolume = document.querySelector<HTMLInputElement>('#musicVolume')!;
 const bossBriefing = document.querySelector<HTMLDivElement>('#bossBriefing')!;
 const acceptBossBriefing = document.querySelector<HTMLButtonElement>('#acceptBossBriefing')!;
+const bossWarningOverlay = document.querySelector<HTMLDivElement>('#bossWarningOverlay')!;
 
 const app = new pc.Application(canvas, {
   mouse: new pc.Mouse(canvas),
@@ -244,7 +245,7 @@ function spawnMuzzleFlash(position: pc.Vec3) {
   app.root.addChild(flash);
   combatEffects.push({ entity: flash, life: 0.07 });
 }
-let bossActive = false, bossBriefingOpen = false, bossBriefingShown = false;
+let bossActive = false, bossBriefingOpen = false, bossBriefingShown = false, bossMusicMode = false;
 let bossHP = 14, bossClock = 0, bossAttackClock = 2.5, bossAttackPhase = 0;
 let bossPhase: 'idle' | 'windup' | 'charge' | 'recovery' | 'vulnerable' = 'idle';
 let bossPhaseTime = 0, bossChargeFrom = new pc.Vec3(0, 0, -16), bossChargeTo = new pc.Vec3(2.3, 0, -13.7);
@@ -297,17 +298,28 @@ for (const side of [-1, 1]) {
   boss.addChild(leg);
   bossLegs.push(leg);
 }
-function showBossBriefing() {
+async function showBossBriefing() {
   if (bossBriefingShown || bossActive) return;
   bossBriefingShown = true;
   bossBriefingOpen = true;
+  document.exitPointerLock?.();
+  message.textContent = 'ALERTA CRÍTICO — AMEAÇA CLASSE ÔMEGA';
+  bossMusicMode = true;
+  await startProceduralMusic();
+  playBossWarningAlarm();
+  bossWarningOverlay.style.display = 'grid';
+  bossWarningOverlay.classList.remove('warning-active');
+  void bossWarningOverlay.offsetWidth;
+  bossWarningOverlay.classList.add('warning-active');
+  await new Promise<void>(resolve => window.setTimeout(resolve, 2180));
+  bossWarningOverlay.classList.remove('warning-active');
+  bossWarningOverlay.style.display = 'none';
   bossBriefing.style.display = 'grid';
   message.textContent = 'BRIEFING TÁTICO — TITAN-01';
-  document.exitPointerLock?.();
 }
 function startBoss() {
   if (bossActive) return;
-  bossActive = true; boss.enabled = true; bossHP = 14;
+  bossMusicMode = false; bossActive = true; boss.enabled = true; bossHP = 14;
   boss.setPosition(0, 0, -16);
   bossPhase = 'idle'; bossPhaseTime = 0; bossAttackClock = 1.6;
   bossClock = 0; bossAttackPhase = 0;
@@ -524,7 +536,7 @@ function scheduleMusicStep(time: number, step: number, bpm: number, intensity: n
 function updateProceduralMusic(dt: number) {
   if (!active || !musicContext || !musicEnabled || musicContext.state !== 'running') return;
   const progression = Math.min(1, eliminated / 7 + (currentGroup ? 0.18 : 0));
-  const bossMode = bossActive && boss.enabled;
+  const bossMode = bossMusicMode || (bossActive && boss.enabled);
   const targetBpm = bossMode ? 156 : 112 + progression * 32;
   musicBpm += (targetBpm - musicBpm) * Math.min(1, dt * 0.45);
   const intensity = bossMode ? 1 : 0.36 + progression * 0.54;
@@ -544,6 +556,27 @@ async function startProceduralMusic() {
     nextMusicStepAt = musicContext.currentTime + 0.06;
     setMusicLevel();
   } catch { musicToggle.textContent = 'CLIQUE PARA ATIVAR ÁUDIO'; }
+}
+
+function playBossWarningAlarm() {
+  if (!musicContext || !sfxMaster || musicContext.state !== 'running') return;
+  const now = musicContext.currentTime;
+  for (let i = 0; i < 3; i++) {
+    const start = now + i * 0.58;
+    const osc = musicContext.createOscillator();
+    const gain = musicContext.createGain();
+    const filter = musicContext.createBiquadFilter();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(920, start);
+    osc.frequency.exponentialRampToValueAtTime(620, start + 0.24);
+    filter.type = 'lowpass';
+    filter.frequency.value = 2100;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.19, start + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.31);
+    osc.connect(filter); filter.connect(gain); gain.connect(sfxMaster);
+    osc.start(start); osc.stop(start + 0.33);
+  }
 }
 musicToggle.addEventListener('click', async () => {
   musicEnabled = !musicEnabled;
