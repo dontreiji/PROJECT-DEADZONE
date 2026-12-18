@@ -241,6 +241,14 @@ function spawnTracer(start: pc.Vec3, end: pc.Vec3, mat: pc.StandardMaterial, wid
   app.root.addChild(beam);
   combatEffects.push({ entity: beam, life });
 }
+function spawnEnemyTracer(start: pc.Vec3, end: pc.Vec3, width: number) {
+  // Short, transient bullet streak close to the muzzle, not a continuous laser beam.
+  const delta = end.clone().sub(start);
+  const distance = delta.length();
+  if (distance < 0.01) return;
+  const shortEnd = start.clone().add(delta.normalize().mulScalar(Math.min(distance, 1.65)));
+  spawnTracer(start, shortEnd, enemyTracerMat, width, 0.065);
+}
 function spawnMuzzleFlash(position: pc.Vec3) {
   const flash = new pc.Entity('Muzzle flash');
   flash.addComponent('render', { type: 'sphere', material: muzzleMat });
@@ -1022,7 +1030,7 @@ app.on('update', (dt: number) => {
             const muzzle = target.weapon.getPosition().clone().add(new pc.Vec3(0, 0, 0.42));
             spawnMuzzleFlash(muzzle);
             playEnemyWeaponSound(target);
-            spawnTracer(muzzle, camera.getPosition().clone().add(new pc.Vec3(0, -0.1, 0)), enemyTracerMat, target.elite ? 0.045 : 0.028, 0.16);
+            spawnEnemyTracer(muzzle, camera.getPosition().clone().add(new pc.Vec3(0, -0.1, 0)), target.elite ? 0.018 : 0.012);
             if (!inCover) {
               lives--;
               message.textContent = target.elite ? 'DISPARO DE ELITE — VOCÊ FOI ATINGIDO!' : 'DISPARO INIMIGO — VOCÊ FOI ATINGIDO!';
@@ -1042,7 +1050,7 @@ app.on('update', (dt: number) => {
             const nearMiss = camera.getPosition().clone().add(new pc.Vec3((Math.random() - 0.5) * 1.15, (Math.random() - 0.5) * 0.8, -0.15));
             spawnMuzzleFlash(muzzle);
             playEnemyWeaponSound(target);
-            spawnTracer(muzzle, nearMiss, enemyTracerMat, target.elite ? 0.04 : 0.026, 0.18);
+            spawnEnemyTracer(muzzle, nearMiss, target.elite ? 0.017 : 0.011);
             message.textContent = 'TIROS DE SUPRESSÃO — PROCURE COBERTURA!';
             ai.phase = 'fire'; ai.timer = 0;
           }
