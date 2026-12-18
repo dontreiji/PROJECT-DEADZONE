@@ -159,6 +159,33 @@ for (const target of targets) {
   aiStates.set(target, { phase: 'advance', timer: 0, origin: target.entity.getPosition().clone(),
     destination: target.entity.getPosition().clone(), attackCooldown: 1.8 + Math.random() * 1.5 });
 }
+
+// Short-lived visible bullet tracers and muzzle flashes.
+type CombatEffect = { entity: pc.Entity; life: number; };
+const combatEffects: CombatEffect[] = [];
+const playerTracerMat = material(new pc.Color(1, 0.78, 0.28), 0.1, 0.9);
+const enemyTracerMat = material(new pc.Color(1, 0.16, 0.055), 0.05, 0.9);
+const muzzleMat = material(new pc.Color(1, 0.72, 0.25), 0.1, 0.8);
+function spawnTracer(start: pc.Vec3, end: pc.Vec3, mat: pc.StandardMaterial, width = 0.025, life = 0.11) {
+  const delta = end.clone().sub(start);
+  const length = delta.length();
+  if (length < 0.01) return;
+  const beam = new pc.Entity('Visible bullet tracer');
+  beam.addComponent('render', { type: 'box', material: mat });
+  beam.setPosition(start.clone().add(end).mulScalar(0.5));
+  beam.lookAt(end);
+  beam.setLocalScale(width, width, length);
+  app.root.addChild(beam);
+  combatEffects.push({ entity: beam, life });
+}
+function spawnMuzzleFlash(position: pc.Vec3) {
+  const flash = new pc.Entity('Muzzle flash');
+  flash.addComponent('render', { type: 'sphere', material: muzzleMat });
+  flash.setPosition(position);
+  flash.setLocalScale(0.12, 0.12, 0.2);
+  app.root.addChild(flash);
+  combatEffects.push({ entity: flash, life: 0.07 });
+}
 const boss = new pc.Entity('TITAN-01');
 boss.enabled = false;
 app.root.addChild(boss);
@@ -168,8 +195,14 @@ const bossRed = material(new pc.Color(1, 0.025, 0.015), 0.25, 1);
 const bossCoreGlow = new pc.Entity('TITAN-01 exposed red weak point');
 bossCoreGlow.addComponent('render', { type: 'sphere', material: bossRed });
 bossCoreGlow.setLocalScale(0.42, 0.42, 0.22);
-bossCoreGlow.setLocalPosition(0, 1.95, 0.53);
+bossCoreGlow.setLocalPosition(0, 1.95, 0.61);
+bossCoreGlow.enabled = false;
 boss.addChild(bossCoreGlow);
+bossCoreShield = new pc.Entity('TITAN chest armor shutter');
+bossCoreShield.addComponent('render', { type: 'box', material: bossArmor });
+bossCoreShield.setLocalScale(0.72, 0.66, 0.18);
+bossCoreShield.setLocalPosition(0, 1.95, 0.78);
+boss.addChild(bossCoreShield);
 const bossBody = new pc.Entity('TITAN-01 armored torso');
 bossBody.addComponent('render', { type: 'box', material: bossArmor });
 bossBody.setLocalScale(1.65, 2.05, 0.9);
@@ -186,6 +219,7 @@ for (const side of [-1, 1]) {
   shoulder.setLocalScale(0.72, 0.78, 0.82);
   shoulder.setLocalPosition(side * 1.05, 2.35, 0);
   boss.addChild(shoulder);
+  bossArms.push(shoulder);
   const arm = new pc.Entity('TITAN arm');
   arm.addComponent('render', { type: 'capsule', material: bossDark });
   arm.setLocalScale(0.42, 1.25, 0.42);
@@ -196,17 +230,24 @@ for (const side of [-1, 1]) {
   leg.setLocalScale(0.55, 1.15, 0.58);
   leg.setLocalPosition(side * 0.48, 0.45, 0);
   boss.addChild(leg);
+  bossLegs.push(leg);
 }
 let bossActive = false, bossHP = 14, bossClock = 0, bossAttackClock = 2.5, bossAttackPhase = 0;
-let bossMoveFrom = new pc.Vec3(0, 0, -16), bossMoveTo = new pc.Vec3(2.2, 0, -15.2), bossMoveTime = 0;
+let bossPhase: 'idle' | 'windup' | 'charge' | 'recovery' | 'vulnerable' = 'idle';
+let bossPhaseTime = 0, bossChargeFrom = new pc.Vec3(0, 0, -16), bossChargeTo = new pc.Vec3(2.3, 0, -13.7);
+const bossArms: pc.Entity[] = [];
+const bossLegs: pc.Entity[] = [];
+let bossCoreShield!: pc.Entity;
 function startBoss() {
   if (bossActive) return;
   bossActive = true; boss.enabled = true; bossHP = 14;
   boss.setPosition(0, 0, -16);
-  bossMoveFrom = new pc.Vec3(0, 0, -16);
-  bossMoveTo = new pc.Vec3(2.25, 0, -14.9);
-  bossMoveTime = 0;
-  bossClock = 0; bossAttackClock = 2.2; bossAttackPhase = 0;
+  bossPhase = 'idle'; bossPhaseTime = 0; bossAttackClock = 1.6;
+  bossClock = 0; bossAttackPhase = 0;
+  bossCoreGlow.enabled = false; bossCoreShield.enabled = true;
+  boss.setPosition(0, 0, -16);
+  bossArms.forEach(a => a.setLocalEulerAngles(0, 0, 0));
+  bossLegs.forEach(l => l.setLocalEulerAngles(0, 0, 0));
   message.textContent = 'ALERTA — TITAN-01 DETECTADO! ACERTE O NÚCLEO VERMELHO!';
 }
 
@@ -280,6 +321,8 @@ function shoot() {
   const from = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.nearClip);
   const to = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.farClip);
   const direction = to.sub(from).normalize();
+  const playerShotStart = camera.getPosition().clone().add(direction.clone().mulScalar(0.42));
+  let playerShotEnd = playerShotStart.clone().add(direction.clone().mulScalar(38));
   if (waitingForRoute) {
     let selected: 'short' | 'long' | null = null;
     let plaqueError = Infinity;
@@ -300,6 +343,18 @@ function shoot() {
     message.textContent = 'ATIRE NA PLACA VERDE (ROTA CURTA) OU DOURADA (ROTA LONGA)';
     return;
   }
+  for (const target of targets) {
+    if (!target.alive || !target.entity.enabled || target.civilian) continue;
+    const candidate = target.torso.getPosition().clone().sub(playerShotStart);
+    if (candidate.normalize().dot(direction) > 0.965 && candidate.length() < playerShotEnd.clone().sub(playerShotStart).length()) {
+      playerShotEnd = target.torso.getPosition().clone();
+    }
+  }
+  if (bossActive && boss.enabled) {
+    const candidate = bossCoreGlow.getPosition().clone().sub(playerShotStart);
+    if (candidate.normalize().dot(direction) > 0.95) playerShotEnd = bossCoreGlow.getPosition().clone();
+  }
+  spawnTracer(playerShotStart, playerShotEnd, playerTracerMat, 0.018, 0.09);
   let best: Target | null = null, bestZone: 'head' | 'body' | null = null, bestError = Infinity;
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
@@ -321,11 +376,11 @@ function shoot() {
     const weakAlign = weakVec.normalize().dot(direction);
     const bodyVec = bodyPos.clone().sub(camera.getPosition());
     const bodyAlign = bodyVec.normalize().dot(direction);
-    if (weakAlign > 0.986) {
+    if (weakAlign > 0.986 && bossPhase === 'vulnerable') {
       bossHP--;
       const hitScore = 350;
       score += hitScore;
-      bossCoreGlow.setLocalScale(0.55, 0.55, 0.3);
+      bossCoreGlow.setLocalScale(0.58, 0.58, 0.3);
       message.textContent = `NÚCLEO EXPOSTO ATINGIDO! TITAN-01: ${bossHP}/14 · +${hitScore}`;
       updateHud();
       if (bossHP <= 0) {
@@ -337,7 +392,7 @@ function shoot() {
       return;
     }
     if (bodyAlign > 0.972) {
-      message.textContent = 'BLINDAGEM REFORÇADA — MIRE NO NÚCLEO VERMELHO!';
+      message.textContent = bossPhase === 'vulnerable' ? 'MIRE NO NÚCLEO VERMELHO!' : 'BLINDAGEM FECHADA — AGUARDE A JANELA DE VULNERABILIDADE!';
       return;
     }
   }
@@ -388,40 +443,64 @@ window.addEventListener('resize', () => app.resizeCanvas());
 app.on('update', (dt: number) => {
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
-    bossMoveTime += dt;
-    const moveT = Math.min(1, bossMoveTime / 2.1);
-    const smooth = moveT * moveT * (3 - 2 * moveT);
-    boss.setPosition(new pc.Vec3().lerp(bossMoveFrom, bossMoveTo, smooth));
-    boss.setEulerAngles(0, Math.sin(bossClock * 2.2) * 18, Math.sin(bossClock * 3.1) * 5);
-    bossCoreGlow.setLocalScale(0.42 + Math.sin(bossClock * 8) * 0.045, 0.42 + Math.sin(bossClock * 8) * 0.045, 0.22);
-    if (moveT >= 1) {
-      bossMoveFrom = bossMoveTo.clone();
-      const nextX = bossMoveTo.x > 0 ? -2.35 : 2.35;
-      bossMoveTo = new pc.Vec3(nextX, 0, -14.5 - Math.random() * 1.8);
-      bossMoveTime = 0;
-    }
-    bossAttackClock -= dt;
-    if (bossAttackClock <= 0) {
-      bossAttackPhase++;
-      if (bossAttackPhase % 2 === 1) {
-        bossArmor.diffuse = new pc.Color(0.85, 0.28, 0.08); bossArmor.update();
-        message.textContent = 'TITAN-01 ESTÁ MIRANDO — ENTRE EM COVER!';
-        bossAttackClock = 1.15;
-      } else {
-        bossArmor.diffuse = new pc.Color(0.18, 0.23, 0.27); bossArmor.update();
+    bossPhaseTime += dt;
+    const bossPos = boss.getPosition();
+    if (bossPhase === 'idle' && bossPhaseTime >= 1.15) {
+      bossPhase = 'windup'; bossPhaseTime = 0; bossAttackPhase++;
+      bossChargeFrom = bossPos.clone();
+      bossChargeTo = new pc.Vec3(bossPos.x > 0 ? -2.45 : 2.45, 0, -13.2);
+      message.textContent = bossAttackPhase % 2 ? 'TITAN-01 ARMA O BRAÇO — PREPARE-SE PARA A INVESTIDA!' : 'TITAN-01 CARREGANDO O PROPULSOR — ENTRE EM COVER!';
+    } else if (bossPhase === 'windup') {
+      const wind = Math.min(1, bossPhaseTime / 0.9);
+      boss.setPosition(bossChargeFrom);
+      boss.setEulerAngles(-12 - wind * 12, Math.sin(bossClock * 5) * 5, (bossChargeTo.x > bossChargeFrom.x ? -1 : 1) * 8 * wind);
+      bossArms[0].setLocalEulerAngles(-35 - wind * 55, 0, -25);
+      bossArms[1].setLocalEulerAngles(-35 - wind * 55, 0, 25);
+      bossLegs.forEach((leg, i) => leg.setLocalEulerAngles(i === 0 ? -12 : 12, 0, 0));
+      if (bossPhaseTime >= 0.9) { bossPhase = 'charge'; bossPhaseTime = 0; message.textContent = 'INVESTIDA DO TITAN-01 — COVER!'; }
+    } else if (bossPhase === 'charge') {
+      const p = Math.min(1, bossPhaseTime / 0.48);
+      const eased = p * p * (3 - 2 * p);
+      boss.setPosition(new pc.Vec3().lerp(bossChargeFrom, bossChargeTo, eased));
+      boss.setEulerAngles(18 * (1 - p), 0, (bossChargeTo.x > bossChargeFrom.x ? -1 : 1) * 14 * (1 - p));
+      bossArms.forEach(a => a.setLocalEulerAngles(25 * (1 - p), 0, 0));
+      if (p >= 1) {
         if (!inCover) {
           lives--;
-          message.textContent = 'TITAN-01 ATACOU! VOCÊ FOI ATINGIDO!';
-          if (lives <= 0) {
-            lives = 0; active = false; document.exitPointerLock?.();
-            message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score;
-          }
+          message.textContent = 'IMPACTO DA INVESTIDA — VOCÊ PERDEU UMA VIDA!';
+          if (lives <= 0) { lives = 0; active = false; document.exitPointerLock?.(); message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score; }
           updateHud();
-        } else {
-          message.textContent = 'ATAQUE BLOQUEADO PELO COVER!';
-        }
-        bossAttackClock = 2.4;
+        } else message.textContent = 'INVESTIDA BLOQUEADA PELA BARRICADA!';
+        bossPhase = 'recovery'; bossPhaseTime = 0;
       }
+    } else if (bossPhase === 'recovery') {
+      const settle = Math.min(1, bossPhaseTime / 0.55);
+      boss.setEulerAngles(18 * (1 - settle), 0, 0);
+      bossArms.forEach(a => a.setLocalEulerAngles(0, 0, 0));
+      bossLegs.forEach(l => l.setLocalEulerAngles(0, 0, 0));
+      if (bossPhaseTime >= 0.55) {
+        bossPhase = 'vulnerable'; bossPhaseTime = 0;
+        bossCoreShield.enabled = false; bossCoreGlow.enabled = true;
+        message.textContent = 'TITAN-01 EXPOSTO! ATAQUE O NÚCLEO VERMELHO!';
+      }
+    } else if (bossPhase === 'vulnerable') {
+      const pulse = 1 + Math.sin(bossClock * 13) * 0.12;
+      bossCoreGlow.setLocalScale(0.48 * pulse, 0.48 * pulse, 0.25);
+      boss.setEulerAngles(0, Math.sin(bossClock * 2) * 8, 0);
+      if (bossPhaseTime >= 2.15) {
+        bossPhase = 'idle'; bossPhaseTime = 0;
+        bossCoreGlow.enabled = false; bossCoreShield.enabled = true;
+        boss.setEulerAngles(0, 0, 0);
+        message.textContent = 'NÚCLEO PROTEGIDO — AGUARDE A PRÓXIMA ABERTURA!';
+      }
+    }
+  }
+  for (let i = combatEffects.length - 1; i >= 0; i--) {
+    const effect = combatEffects[i];
+    effect.life -= dt;
+    if (effect.life <= 0) {
+      effect.entity.destroy();
+      combatEffects.splice(i, 1);
     }
   }
   if (active && railMoving) {
@@ -488,13 +567,17 @@ app.on('update', (dt: number) => {
           target.entity.setPosition(new pc.Vec3(pos.x + (goal.x - pos.x) * Math.min(1, dt * 1.5), 0, pos.z + Math.min(0.75, dt * 0.9)));
           if (ai.timer > 0.9) { ai.phase = 'aim'; ai.timer = 0; }
         } else if (ai.phase === 'aim') {
-          target.torso.setLocalEulerAngles(-5, Math.sin(ai.timer * 5) * 5, 0);
+          target.rightShoulder.setLocalEulerAngles(-48, 0, 0);
+          target.rightElbow.setLocalEulerAngles(-18 + Math.sin(ai.timer * 8) * 3, 0, 0);
           if (ai.timer > (target.elite ? 1.25 : 0.9)) {
             ai.phase = 'fire'; ai.timer = 0;
-            target.torso.setLocalEulerAngles(0, 0, 0);
+            target.rightElbow.setLocalEulerAngles(-12, 0, 0);
+            const muzzle = target.weapon.getPosition().clone().add(new pc.Vec3(0, 0, 0.42));
+            spawnMuzzleFlash(muzzle);
+            spawnTracer(muzzle, camera.getPosition().clone().add(new pc.Vec3(0, -0.1, 0)), enemyTracerMat, target.elite ? 0.045 : 0.028, 0.16);
             if (!inCover) {
               lives--;
-              message.textContent = target.elite ? 'ELITE ABRIU FOGO — VOCÊ FOI ATINGIDO!' : 'INIMIGO ATIROU — VOCÊ FOI ATINGIDO!';
+              message.textContent = target.elite ? 'ELITE ABRIU FOGO — VOCÊ FOI ATINGIDO!' : 'INIMIGO ABRIU FOGO — VOCÊ FOI ATINGIDO!';
               if (lives <= 0) {
                 lives = 0; active = false; document.exitPointerLock?.();
                 message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score;
@@ -505,6 +588,8 @@ app.on('update', (dt: number) => {
             }
           }
         } else if (ai.phase === 'fire' && ai.timer > 0.35) {
+          target.rightShoulder.setLocalEulerAngles(0, 0, 0);
+          target.rightElbow.setLocalEulerAngles(0, 0, 0);
           ai.phase = 'retreat'; ai.timer = 0; ai.origin = target.entity.getPosition().clone();
           ai.destination = new pc.Vec3(ai.origin.x + (ai.origin.x > 0 ? -0.7 : 0.7), 0, ai.origin.z - 0.6);
         } else if (ai.phase === 'retreat') {
@@ -517,12 +602,8 @@ app.on('update', (dt: number) => {
           const nowPos = target.entity.getPosition();
           target.entity.setPosition(nowPos.x, 0, nowPos.z);
         }
-        if (ai.phase === 'aim') {
-          const pulse = 0.5 + Math.sin(ai.timer * 12) * 0.5;
-          target.torso.render!.material = pulse > 0.45 ? gold : red;
-        } else {
-          target.torso.render!.material = target.elite ? gold : red;
-        }
+        // Attack telegraph is communicated through weapon-raising and body pose, never uniform recoloring.
+
       }
     }
     if (target.alive || !target.entity.enabled) continue;
