@@ -52,6 +52,7 @@ const stagePanel=document.querySelector<HTMLDivElement>('#stagePanel')!;
 const nextStageButton=document.querySelector<HTMLButtonElement>('#nextStageButton')!;
 const stageMenuButton=document.querySelector<HTMLButtonElement>('#stageMenuButton')!;
 const bossFirstChoice=document.querySelector<HTMLSelectElement>('#bossFirstChoice')!;
+const confirmBossChoice=document.querySelector<HTMLButtonElement>('#confirmBossChoice')!;
 const achievementButton=document.querySelector<HTMLButtonElement>('#achievementButton')!;
 const achievementPanel=document.querySelector<HTMLDivElement>('#achievementPanel')!;
 const achievementList=document.querySelector<HTMLDivElement>('#achievementList')!;
@@ -1680,6 +1681,7 @@ runShopButton.addEventListener('click',()=>{runEndPanel.style.display='none';ope
 nextStageButton.addEventListener('click',beginNextStage);
 stageMenuButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
 bossFirstChoice.addEventListener('change',()=>setFirstBossChoice(bossFirstChoice.value));
+confirmBossChoice.addEventListener('click',()=>{setFirstBossChoice(bossFirstChoice.value);message.textContent='PRIMEIRO CHEFÃO DEFINIDO: '+(firstBossChoice==='cerberus'?'CERBERUS':'TITAN-01');});
 achievementButton.addEventListener('click',()=>{renderAchievements();achievementPanel.style.display='grid';});
 closeAchievements.addEventListener('click',()=>{achievementPanel.style.display='none';});
 achievementPanel.addEventListener('click',event=>{if(event.target===achievementPanel)achievementPanel.style.display='none';});
