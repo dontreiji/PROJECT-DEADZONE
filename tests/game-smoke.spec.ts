@@ -154,3 +154,36 @@ test('Hydra boss has five independent heads and an elemental fire weakness', asy
   });
   await expect(page.locator('#bossArmorStatus')).toContainText('4 / 5');
 });
+
+
+test('game loop maintains responsive frame pacing during a live segment', async ({ page }) => {
+  const pageErrors: string[] = [];
+  page.on('pageerror', error => pageErrors.push(error.message));
+  await page.goto('/PROJECT-DEADZONE/');
+  await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
+  const pacing = await page.evaluate(async () => {
+    const samples: number[] = [];
+    const started = performance.now();
+    let previous = started;
+    await new Promise<void>(resolve => {
+      const tick = (now: number) => {
+        samples.push(now - previous);
+        previous = now;
+        if (now - started >= 1800) resolve();
+        else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    const sorted = [...samples].sort((a,b) => a-b);
+    return {
+      frames: samples.length,
+      averageFps: samples.length / ((performance.now() - started) / 1000),
+      p95FrameMs: sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * .95))] ?? 0,
+      longFrames: samples.filter(delta => delta > 250).length
+    };
+  });
+  expect(pacing.frames).toBeGreaterThan(20);
+  expect(pacing.averageFps).toBeGreaterThan(10);
+  expect(pacing.longFrames).toBeLessThan(5);
+  expect(pageErrors).toEqual([]);
+});
