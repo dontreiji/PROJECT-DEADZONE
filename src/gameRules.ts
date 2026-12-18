@@ -108,7 +108,7 @@ export function normalizeBossProgress(value: unknown): BossProgress {
   const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
   const validBosses: BossId[] = ['cerberus','titan','hydra'];
   const defeated = Array.isArray(raw.defeated) ? raw.defeated.filter((id): id is BossId => validBosses.includes(id as BossId)) : [];
-  const abilities = Array.isArray(raw.abilities) ? raw.abilities.filter((id): id is string => ['cerberus_hunt','titan_reactor'].includes(String(id))) : [];
+  const abilities: string[] = []; // Legacy passive boss perks are retired in favor of elemental ammunition.
   const validAmmo: ElementAmmo[] = ['emp','fire','ice'];
   const ammoUnlocked = Array.isArray(raw.ammoUnlocked) ? raw.ammoUnlocked.filter((id): id is ElementAmmo => validAmmo.includes(id as ElementAmmo)) : [];
   return { defeated: [...new Set(defeated)], abilities: [...new Set(abilities)], ammoUnlocked: [...new Set(ammoUnlocked)] };
