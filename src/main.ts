@@ -328,7 +328,22 @@ sensitivityInput.addEventListener('input', () => {
 let yaw = 0;
 let pitch = 0.8;
 const maxPitch = 32;
+function renderAmmoRack(eject = false) {
+  ammoRack.innerHTML = '';
+  for (let i = 0; i < ammo; i++) {
+    const round = document.createElement('span');
+    round.className = 'round';
+    ammoRack.appendChild(round);
+  }
+  if (eject) {
+    const spent = document.createElement('span');
+    spent.className = 'round eject';
+    spent.setAttribute('aria-hidden', 'true');
+    ammoRack.appendChild(spent);
+  }
+}
 function updateHud() {
+  renderAmmoRack();
   stats.innerHTML = `VIDAS: ${lives}<br>ALVOS: ${eliminated} / 7${bossActive ? `<br>TITAN-01: ${bossHP}/14` : ''}<br>PONTUAÇÃO: ${score}<br>MUNIÇÃO: ${ammo} / ∞`;
   coverButton.textContent = inCover ? 'SAIR DO COVER [ESPAÇO]' : 'ENTRAR EM COVER [ESPAÇO]';
 }
@@ -370,7 +385,7 @@ function chooseRoute(route: 'short' | 'long') {
 function shoot() {
   if (!active || (inCover && !waitingForRoute) || reloading) return;
   if (ammo <= 0) { message.textContent = 'SEM MUNIÇÃO — PRESSIONE R'; return; }
-  ammo--; updateHud();
+  ammo--; updateHud(); renderAmmoRack(true); playPlayerShotFeedback();
   const from = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.nearClip);
   const to = camera.camera!.screenToWorld(canvas.clientWidth / 2, canvas.clientHeight / 2, camera.camera!.farClip);
   const direction = to.sub(from).normalize();
