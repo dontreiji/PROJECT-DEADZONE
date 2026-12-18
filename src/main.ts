@@ -59,6 +59,53 @@ camera.setPosition(0, 1.65, 5.8);
 camera.lookAt(0, 1.5, -5);
 app.root.addChild(camera);
 
+// First-person arms and weapon rig. Kept separate from world geometry so it can
+// later be re-parented to WebXR controller/head transforms.
+const firstPersonRig=new pc.Entity('First person arms and weapon rig');
+camera.addChild(firstPersonRig);
+const sleeveMat=material(new pc.Color(0.075,0.16,0.29),0.12,0.42);
+const gloveMat=material(new pc.Color(0.12,0.15,0.18),0.18,0.38);
+const skinMat=material(new pc.Color(0.58,0.38,0.27),0.02,0.28);
+const weaponMetal=material(new pc.Color(0.22,0.27,0.31),0.88,0.82);
+const weaponEdge=material(new pc.Color(0.62,0.7,0.76),0.92,0.9);
+const weaponGrip=material(new pc.Color(0.055,0.07,0.085),0.12,0.3);
+function rigBox(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:pc.StandardMaterial){
+ const e=new pc.Entity(name);e.addComponent('render',{type:'box',material:mat});e.setLocalPosition(pos);e.setLocalScale(scale);parent.addChild(e);return e;
+}
+function rigSphere(parent:pc.Entity,name:string,pos:pc.Vec3,scale:pc.Vec3,mat:pc.StandardMaterial){
+ const e=new pc.Entity(name);e.addComponent('render',{type:'sphere',material:mat});e.setLocalPosition(pos);e.setLocalScale(scale);parent.addChild(e);return e;
+}
+const leftArm=new pc.Entity('Left forearm and hand');leftArm.setLocalPosition(-0.31,-0.31,-0.57);leftArm.setLocalEulerAngles(-8,8,12);firstPersonRig.addChild(leftArm);
+rigBox(leftArm,'Left blue uniform sleeve',new pc.Vec3(0,-0.035,0.15),new pc.Vec3(.19,.2,.48),sleeveMat);
+rigBox(leftArm,'Left cuff',new pc.Vec3(0,-.02,-.075),new pc.Vec3(.195,.205,.075),weaponEdge);
+rigBox(leftArm,'Left palm',new pc.Vec3(0,.015,-.13),new pc.Vec3(.17,.105,.17),gloveMat);
+for(let f=0;f<4;f++)rigBox(leftArm,'Left gloved finger '+f,new pc.Vec3(-.06+f*.04,-.015,-.22),new pc.Vec3(.032,.065,.12),gloveMat);
+const rightArm=new pc.Entity('Right forearm and firing hand');rightArm.setLocalPosition(.36,-.32,-.59);rightArm.setLocalEulerAngles(-4,-5,-8);firstPersonRig.addChild(rightArm);
+rigBox(rightArm,'Right blue uniform sleeve',new pc.Vec3(0,-.035,.16),new pc.Vec3(.2,.21,.5),sleeveMat);
+rigBox(rightArm,'Right cuff',new pc.Vec3(0,-.015,-.075),new pc.Vec3(.205,.21,.075),weaponEdge);
+rigBox(rightArm,'Right palm',new pc.Vec3(0,.015,-.16),new pc.Vec3(.16,.11,.19),gloveMat);
+for(let f=0;f<4;f++)rigBox(rightArm,'Right gripping finger '+f,new pc.Vec3(-.06+f*.04,-.025,-.25),new pc.Vec3(.034,.06,.13),gloveMat);
+const firstPersonGun=new pc.Entity('Equipped metallic pistol');firstPersonGun.setLocalPosition(.055,.095,-.29);firstPersonGun.setLocalEulerAngles(0,0,0);rightArm.addChild(firstPersonGun);
+rigBox(firstPersonGun,'Pistol slide',new pc.Vec3(0,.075,-.15),new pc.Vec3(.115,.105,.43),weaponMetal);
+rigBox(firstPersonGun,'Pistol upper chrome rail',new pc.Vec3(0,.132,-.15),new pc.Vec3(.105,.018,.37),weaponEdge);
+rigBox(firstPersonGun,'Pistol barrel',new pc.Vec3(0,.065,-.39),new pc.Vec3(.052,.052,.16),weaponEdge);
+rigBox(firstPersonGun,'Pistol muzzle',new pc.Vec3(0,.065,-.475),new pc.Vec3(.065,.06,.018),weaponGrip);
+const gunGrip=rigBox(firstPersonGun,'Pistol textured grip',new pc.Vec3(0,-.055,-.015),new pc.Vec3(.095,.22,.13),weaponGrip);gunGrip.setLocalEulerAngles(-12,0,0);
+rigBox(firstPersonGun,'Grip metal medallion',new pc.Vec3(0,-.055,-.015),new pc.Vec3(.098,.035,.105),weaponEdge);
+rigBox(firstPersonGun,'Rear sight',new pc.Vec3(0,.145,.005),new pc.Vec3(.09,.035,.035),weaponGrip);
+rigBox(firstPersonGun,'Front sight',new pc.Vec3(0,.145,-.34),new pc.Vec3(.035,.03,.035),weaponGrip);
+const weaponMuzzleFlash=new pc.Entity('First person muzzle flash');weaponMuzzleFlash.addComponent('render',{type:'sphere',material:gold});weaponMuzzleFlash.setLocalPosition(0,.07,-.52);weaponMuzzleFlash.setLocalScale(.025,.025,.025);weaponMuzzleFlash.enabled=false;firstPersonGun.addChild(weaponMuzzleFlash);
+let fpAnimClock=0,fpShotKick=0,fpReloadBlend=0;
+function animateFirstPersonRig(dt:number){
+ fpAnimClock+=dt;fpShotKick=Math.max(0,fpShotKick-dt*5.5);fpReloadBlend=Math.max(0,fpReloadBlend-dt*2.8);
+ const bob=Math.sin(fpAnimClock*7.2)*.006,breath=Math.sin(fpAnimClock*2.1)*.004;
+ firstPersonRig.setLocalPosition(0,bob+breath-fpShotKick*.022,fpShotKick*.035);
+ firstPersonRig.setLocalEulerAngles(Math.sin(fpAnimClock*3.6)*.55,Math.sin(fpAnimClock*2.4)*.65,Math.sin(fpAnimClock*4.1)*.35);
+ firstPersonGun.setLocalEulerAngles(-fpReloadBlend*18-fpShotKick*8,0,fpReloadBlend*12);
+ leftArm.setLocalEulerAngles(-8+fpReloadBlend*14,8,-12+Math.sin(fpAnimClock*2)*.4);
+ weaponMuzzleFlash.enabled=fpShotKick>.72;
+}
+
 function material(color: pc.Color, metalness = 0, gloss = 0.35) {
   const m = new pc.StandardMaterial();
   m.diffuse = color; m.metalness = metalness; m.shininess = gloss * 100; m.update();
@@ -390,7 +437,7 @@ function clearLockWarning(target: Target) {
 function playPlayerShotFeedback() {
   // No camera pitch, roll or height movement: only a tiny horizontal screen impulse.
 
-  appElement.classList.remove('recoil');
+  fpShotKick=1; appElement.classList.remove('recoil');
   muzzleFlashOverlay.classList.remove('flash');
   void appElement.offsetWidth;
   appElement.classList.add('recoil');
@@ -1005,7 +1052,7 @@ function speakReloadCallout() {
 }
 function reload() {
   if (!active || reloading || ammo === 12) return;
-  reloading = true; message.textContent = 'RECARREGANDO...';
+  reloading = true; fpReloadBlend=1; message.textContent = 'RECARREGANDO...';
   window.setTimeout(() => { ammo = 12; reloading = false; message.textContent = 'ELIMINE AS AMEAÇAS'; updateHud(); }, 900*reloadSpeedMultiplier);
 }
 function chooseRoute(route: 'short' | 'long') {
@@ -1299,6 +1346,7 @@ app.on('update', (dt: number) => {
   // Avoid large physics/animation jumps after a tab is suspended or a frame stalls.
   dt = Math.min(dt, 0.05);
   updateProceduralMusic(dt);
+  animateFirstPersonRig(dt);
   for(const j of hiddenJewels){if(j.collected)continue;j.phase+=dt;const visible=Math.sin(j.phase*2.2)>-.25;j.entity.enabled=visible;j.glow.enabled=visible;j.entity.setEulerAngles(0,j.phase*85,0);}
   if (active && bossActive && boss.enabled) {
     bossClock += dt;
@@ -1367,13 +1415,16 @@ app.on('update', (dt: number) => {
     railProgress = Math.min(1, railProgress + dt / railDuration);
     const eased = railProgress * railProgress * (3 - 2 * railProgress);
     const wave=Math.sin(eased*Math.PI);
-    const hop=Math.sin(eased*Math.PI*3)*Math.sin(eased*Math.PI)*.28;
-    camera.setPosition(railFromX+(railToX-railFromX)*eased+Math.sin(eased*Math.PI)*railCurveX,(inCover?1.08:1.65)+wave*railCurveY+Math.max(0,hop),railFromZ+(railToZ-railFromZ)*eased);
-    camera.setEulerAngles(pitch+wave*railPitch,yaw,0);
+    const hop=Math.sin(eased*Math.PI*3)*Math.sin(eased*Math.PI)*.38;
+    const parkourRoll=Math.sin(eased*Math.PI*2.4)*5.2*wave;
+    const landingPulse=Math.pow(Math.max(0,Math.sin(eased*Math.PI*3)),8)*2.2;
+    camera.setPosition(railFromX+(railToX-railFromX)*eased+Math.sin(eased*Math.PI)*railCurveX,(inCover?1.08:1.65)+wave*railCurveY+Math.max(0,hop)+landingPulse*.025,railFromZ+(railToZ-railFromZ)*eased);
+    camera.setEulerAngles(pitch+wave*railPitch+Math.sin(eased*Math.PI*3)*1.8*wave,yaw+Math.sin(eased*Math.PI*2)*1.2*wave,parkourRoll);
+    camera.camera!.fov=68+wave*5+landingPulse;
     if (railProgress >= 1) {
       railMoving = false;
       railCurveX=0; railCurveY=0; railPitch=0;
-      camera.setPosition(railToX+(inCover?coverLane*0.65:0),inCover?1.08:1.65,railToZ); camera.setEulerAngles(pitch,yaw,0);
+      camera.setPosition(railToX+(inCover?coverLane*0.65:0),inCover?1.08:1.65,railToZ); camera.setEulerAngles(pitch,yaw,0); camera.camera!.fov=68;
       currentGroup = 1;
       if (longRouteRewardPending) { score += 500; longRouteRewardPending = false; message.textContent = 'ROTA LONGA CONCLUÍDA — BÔNUS DE EXPLORAÇÃO +500'; }
       const reinforcements = targets.filter(t => t.group === 1 && (t.routeAffinity==='both'||t.routeAffinity===selectedRoute));
