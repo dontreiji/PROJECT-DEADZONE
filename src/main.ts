@@ -815,6 +815,7 @@ function startBoss() {
     return;
   }
   for(const child of boss.children)child.enabled=true;
+  cerberusModel.enabled=false;
   bossHudName.textContent='TITAN-01';bossPhaseLabel.textContent='FASE 01 // BLINDAGEM ATIVA';
   bossHud.style.display='block'; bossHealthFill.style.width='100%'; bossHealthText.textContent='14 / 14';
   boss.setPosition(0, 0, -16);
@@ -1600,7 +1601,7 @@ if (location.hostname === '127.0.0.1' || location.hostname === 'localhost') {
     forceCerberusEncounter: () => { currentBossKind='cerberus';bossBriefingShown=false;void showBossBriefing(); },
     damageCerberusHead: (index:number) => {
       const head=cerberusHeadGroups[index];if(!head||!head.root.enabled)return;
-      bossPhase='vulnerable';const origin=camera.getPosition().clone(),direction=head.root.getPosition().clone().sub(origin).normalize();
+      bossPhase='vulnerable';const origin=camera.getPosition().clone(),direction=head.mouth.getPosition().clone().sub(origin).normalize();
       applyBossShot(origin,direction,1);
     },
   };
