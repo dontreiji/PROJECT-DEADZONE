@@ -168,6 +168,15 @@ const propMetal = material(new pc.Color(0.25, 0.34, 0.37), 0.55, 0.65);
 const propAccent = material(new pc.Color(0.82, 0.55, 0.16), 0.25, 0.5);
 const fabricMap=createFabricTexture();
 for(const cloth of [red,green,civilianCloth,civilianPants,medicWhite]){cloth.diffuseMap=fabricMap;cloth.diffuseMapTiling.set(2,2);cloth.update();}
+function createSurfaceTexture(){
+ const c=document.createElement('canvas');c.width=128;c.height=128;const g=c.getContext('2d')!;
+ g.fillStyle='#b7b7b7';g.fillRect(0,0,128,128);
+ for(let i=0;i<1500;i++){const v=90+Math.random()*110;g.fillStyle='rgba('+v+','+v+','+v+',.2)';g.fillRect(Math.random()*128,Math.random()*128,1+Math.random()*3,1+Math.random()*2);}
+ for(let y=0;y<128;y+=16){g.strokeStyle='rgba(30,35,38,.12)';g.lineWidth=1;g.beginPath();g.moveTo(0,y);g.lineTo(128,y);g.stroke();}
+ const t=new pc.Texture(app.graphicsDevice,{width:128,height:128,format:pc.PIXELFORMAT_R8_G8_B8_A8});t.setSource(c);return t;
+}
+const surfaceMap=createSurfaceTexture();
+for(const m of [concrete,wallMat,coverMat,propWood,propMetal]){m.diffuseMap=surfaceMap;m.diffuseMapTiling.set(4,4);m.update();}
 
 type DestructibleProp = { entity: pc.Entity; health: number; position: pc.Vec3; };
 const destructibleProps: DestructibleProp[] = [];
@@ -229,6 +238,19 @@ function applyRandomEnvironment(){
  const add=(label:string,x:number,y:number,z:number,sx:number,sy:number,sz:number,mat:pc.StandardMaterial,type:'box'|'cylinder'|'sphere'='box')=>{
   const e=new pc.Entity(label);e.addComponent('render',{type,material:mat});e.setPosition(x,y,z);e.setLocalScale(sx,sy,sz);biomeRoot!.addChild(e);return e;
  };
+ // Rounded architectural silhouettes and practical light fixtures break up the blockout.
+ if(idx!==3&&idx!==1){
+  for(const side of [-1,1])for(const z of [-6,-13,-20]){
+   add('Rounded biome support column',side*5.05,1.55,z,.3,3.1,.3,detail,'cylinder');
+   add('Column sculpted foot',side*5.05,.16,z,.48,.28,.48,base,'cylinder');
+   add('Column sculpted capital',side*5.05,3.12,z,.5,.22,.5,detail,'cylinder');
+   add('Recessed vertical light',side*4.84,2.1,z,.045,1.45,.045,glow);
+  }
+ }
+ for(const side of [-1,1])for(const z of [-7,-15]){
+  add('Rounded ceiling lamp housing',side*3.9,3.48,z,.42,.16,.42,detail,'sphere');
+  add('Ceiling lamp diffuser',side*3.9,3.39,z,.28,.055,.28,glow,'sphere');
+ }
  if(idx===0){for(const z of [-5,-10,-15,-20]){add('Factory tank',4.8,1.4,z,.8,1.4,.9,base,'cylinder');add('Factory pipe',-4.9,2.7,z,.18,.18,4,detail,'cylinder');add('Hazard beacon',0,3.15,z,.65,.08,.08,glow);}}
  if(idx===1){for(const x of [-4.8,4.8])for(const z of [-5,-11,-17]){add('Mansion marble column',x,1.6,z,.48,3.2,.48,detail,'cylinder');add('Mansion capital',x,3.25,z,.78,.22,.78,glow);}add('Mansion grand doorway',0,1.8,-20,3.8,3.6,.38,base);add('Chandelier',0,3.35,-9,1.2,.25,1.2,glow,'sphere');}
  if(idx===2){for(const z of [-4,-9,-14,-19]){add('Spaceship bulkhead rib',-5.25,1.8,z,.22,3.6,.5,detail);add('Spaceship bulkhead rib',5.25,1.8,z,.22,3.6,.5,detail);add('Cyan reactor strip',0,3.35,z,4.8,.06,.07,glow);}add('Holographic console',-3.8,1.1,-12,1.1,1.8,.5,base);add('Reactor core',3.8,2,-17,.9,2,.9,glow,'cylinder');}
@@ -433,9 +455,9 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
 
   if(!civilian&&archetype!=='swarm'){
     const armorMat=archetype==='brute'?propMetal:archetype==='scout'?green:coverMat;
-    const pad=new pc.Entity('Distinctive shoulder armor');pad.addComponent('render',{type:'box',material:armorMat});pad.setLocalScale(archetype==='brute'?.38:.29,.2,.34);pad.setLocalPosition(-.3,1.38,.02);root.addChild(pad);
+    const pad=new pc.Entity('Distinctive rounded shoulder armor');pad.addComponent('render',{type:'capsule',material:armorMat});pad.setLocalScale(archetype==='brute'?.4:.31,.25,.36);pad.setLocalPosition(-.3,1.38,.02);root.addChild(pad);
     const helmet=new pc.Entity('Distinctive combat helmet');helmet.addComponent('render',{type:'sphere',material:armorMat});helmet.setLocalScale(archetype==='brute'?.34:.29,.16,.31);helmet.setLocalPosition(0,1.72,0);root.addChild(helmet);
-    if(archetype==='brute'){const plate=new pc.Entity('Heavy chest plate');plate.addComponent('render',{type:'box',material:propMetal});plate.setLocalScale(.48,.42,.12);plate.setLocalPosition(0,1.08,.18);root.addChild(plate);}
+    if(archetype==='brute'){const plate=new pc.Entity('Heavy sculpted chest plate');plate.addComponent('render',{type:'capsule',material:propMetal});plate.setLocalScale(.49,.48,.16);plate.setLocalPosition(0,1.08,.18);root.addChild(plate);}
     const belt=new pc.Entity('Utility belt');belt.addComponent('render',{type:'box',material:propMetal});belt.setLocalScale(.44,.09,.3);belt.setLocalPosition(0,.79,.02);root.addChild(belt);
     for(const side of [-1,1]){const pouch=new pc.Entity('Ammo pouch');pouch.addComponent('render',{type:'box',material:archetype==='scout'?gold:coverMat});pouch.setLocalScale(.13,.18,.12);pouch.setLocalPosition(side*.23,.84,.16);root.addChild(pouch);const knee=new pc.Entity('Knee guard');knee.addComponent('render',{type:'box',material:armorMat});knee.setLocalScale(.19,.16,.08);knee.setLocalPosition(side*.16,.42,.14);root.addChild(knee);}
     const visor=new pc.Entity('Enemy visor');visor.addComponent('render',{type:'box',material:archetype==='scout'?medicRed:propAccent});visor.setLocalScale(.3,.055,.06);visor.setLocalPosition(0,1.73,.23);root.addChild(visor);
