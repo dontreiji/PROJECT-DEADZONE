@@ -715,7 +715,7 @@ musicVolume.addEventListener('input', () => {
 syncMusicButton();
 
 let lives = 3, coins = 0, ammo = 12, eliminated = 0, score = 0, inCover = false, active = false;
-let gold=Number(localStorage.getItem('deadzoneGold')||'0'),diamonds=Number(localStorage.getItem('deadzoneDiamonds')||'0');
+let walletGold=Number(localStorage.getItem('deadzoneGold')||'0'),diamonds=Number(localStorage.getItem('deadzoneDiamonds')||'0');
 type Cosmetic={id:string;name:string;price:number;color:string;accent:string};
 const pistolSkins:Cosmetic[]=[
 {id:'service',name:'SERVICE BLACK',price:0,color:'#252c32',accent:'#aab5bd'},
@@ -733,6 +733,7 @@ let ownedPistols=new Set<string>(JSON.parse(localStorage.getItem('deadzoneOwnedP
 let ownedOutfits=new Set<string>(JSON.parse(localStorage.getItem('deadzoneOwnedOutfits')||'["police"]'));
 let equippedPistol=localStorage.getItem('deadzoneEquippedPistol')||'service';
 let equippedOutfit=localStorage.getItem('deadzoneEquippedOutfit')||'police';
+shopButton.addEventListener('click',openShop);document.querySelector<HTMLButtonElement>('#menuShopButton')!.addEventListener('click',openShop);closeShop.addEventListener('click',closeShopPanel);
 let runBuffs=new Set<string>(),runFinished=false,buffSelectionOpen=false;
 let reloadSpeedMultiplier=1,scoreMultiplier=1,bossDamage=1,bonusRunGold=0;
 let reloading = false;
@@ -781,13 +782,13 @@ function renderAmmoRack(eject = false) {
     ammoRack.appendChild(spent);
   }
 }
-function persistWallet(){localStorage.setItem('deadzoneGold',String(gold));localStorage.setItem('deadzoneDiamonds',String(diamonds));}
+function persistWallet(){localStorage.setItem('deadzoneGold',String(walletGold));localStorage.setItem('deadzoneDiamonds',String(diamonds));}
 function skin(list:Cosmetic[],id:string){return list.find(x=>x.id===id)||list[0];}
 function updateCosmeticHud(){
  const o=skin(outfitSkins,equippedOutfit),g=skin(pistolSkins,equippedPistol);
  playerPortrait.style.setProperty('--uniform',o.color);playerPortrait.style.setProperty('--uniform-accent',o.accent);
  pistolSkinArt.style.setProperty('--gun-color',g.color);pistolSkinArt.style.setProperty('--gun-accent',g.accent);
- playerPortrait.classList.toggle('in-cover',inCover);currencyHud.textContent=`GOLD ${gold}  ◆  DIAMANTES ${diamonds}`;
+ playerPortrait.classList.toggle('in-cover',inCover);currencyHud.textContent=`GOLD ${walletGold}  ◆  DIAMANTES ${diamonds}`;
  playerPortrait.setAttribute('aria-label',`Protagonista ${o.name}, ${inCover?'em cover':'em pé'}`);
 }
 function renderShop(){
@@ -795,14 +796,14 @@ function renderShop(){
  shopContent.innerHTML=render('SKINS DE PISTOLA',pistolSkins,ownedPistols,equippedPistol,'gold')+render('UNIFORMES',outfitSkins,ownedOutfits,equippedOutfit,'diamonds');
  shopContent.querySelectorAll<HTMLButtonElement>('button[data-id]').forEach(b=>b.addEventListener('click',()=>{
   const id=b.dataset.id!,c=b.dataset.currency!;
-  if(c==='gold'){const x=skin(pistolSkins,id);if(!ownedPistols.has(id)){if(gold<x.price)return;gold-=x.price;ownedPistols.add(id);}equippedPistol=id;localStorage.setItem('deadzoneOwnedPistols',JSON.stringify([...ownedPistols]));localStorage.setItem('deadzoneEquippedPistol',id);}
+  if(c==='gold'){const x=skin(pistolSkins,id);if(!ownedPistols.has(id)){if(walletGold<x.price)return;walletGold-=x.price;ownedPistols.add(id);}equippedPistol=id;localStorage.setItem('deadzoneOwnedPistols',JSON.stringify([...ownedPistols]));localStorage.setItem('deadzoneEquippedPistol',id);}
   else{const x=skin(outfitSkins,id);if(!ownedOutfits.has(id)){if(diamonds<x.price)return;diamonds-=x.price;ownedOutfits.add(id);}equippedOutfit=id;localStorage.setItem('deadzoneOwnedOutfits',JSON.stringify([...ownedOutfits]));localStorage.setItem('deadzoneEquippedOutfit',id);}
   persistWallet();updateCosmeticHud();renderShop();updateHud();
  }));
 }
 function openShop(){renderShop();shopPanel.style.display='grid';if(active)document.exitPointerLock?.();}
 function closeShopPanel(){shopPanel.style.display='none';if(active)canvas.requestPointerLock?.();}
-function awardRunGold(){if(runFinished)return;runFinished=true;const earned=Math.max(25,Math.floor(score/35)+bonusRunGold);gold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;}
+function awardRunGold(){if(runFinished)return;runFinished=true;const earned=Math.max(25,Math.floor(score/35)+bonusRunGold);walletGold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;}
 function showBuffSelection(segment:number,after:()=>void){
  if(buffSelectionOpen)return;buffSelectionOpen=true;active=false;
  const opts=[
