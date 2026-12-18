@@ -1300,7 +1300,7 @@ function shoot() {
   if (bestProp && bestPropDistance < bestDistance) { damageDestructibleProp(bestProp); return; }
   let medic: Target | null=null, medicDist=Infinity;
   for (const t of targets) { if(!t.civilian||!t.alive||!t.entity.enabled) continue; const d=raySphereEntry(playerShotStart,direction,t.torso.getPosition(),.19); if(d!==null&&d<medicDist){medic=t;medicDist=d;} }
-  if(medic&&medicDist<bestDistance){ medic.alive=false; medic.deathTime=0; medic.deathVelocity=new pc.Vec3((Math.random()-.5)*.38,.22,-.08); medic.deathAngularVelocity=new pc.Vec3(0,0,0); medic.jointPose=medic.joints.map((_,i)=>i===0?-58:i===1?-82:i===2?24:i===3?18:i%2===0?48:-32); medic.jointVelocity=medic.joints.map(()=>0); lives=Math.max(0,lives-1); message.textContent='REFÉM ATINGIDO! KIT DE CURA PERDIDO · -1 VIDA'; if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;awardRunGold();} updateHud(); return; }
+  if(medic&&medicDist<bestDistance){ medic.alive=false; medic.deathTime=0; medic.deathVelocity=new pc.Vec3((Math.random()-.5)*.38,.22,-.08); medic.deathAngularVelocity=new pc.Vec3(0,0,0); medic.jointPose=medic.joints.map((_,i)=>i===0?-58:i===1?-82:i===2?24:i===3?18:i%2===0?48:-32); medic.jointVelocity=medic.joints.map(()=>0); lives=Math.max(0,lives-1); message.textContent='REFÉM ATINGIDO! KIT DE CURA PERDIDO · -1 VIDA'; if(lives<=0){message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;showRunEnd();} updateHud(); return; }
   if (bossActive && boss.enabled) {
     const weakPos = bossCoreGlow.getPosition();
     const bodyPos = bossBody.getPosition();
@@ -1626,8 +1626,8 @@ app.on('update', (dt: number) => {
       target.joints[1].setLocalEulerAngles(-62+panic*26,0,0);
       target.joints[2].setLocalPosition(-.15,.64,0);target.joints[2].setLocalEulerAngles(-28+panic*42,0,0);
       target.joints[3].setLocalEulerAngles(38-panic*48,0,0);
-      target.joints[4].setLocalPosition(.15,.64,0);target.joints[4].setLocalEulerAngles(-28-panic*42,0,0);
-      target.joints[5].setLocalEulerAngles(38+panic*48,0,0);
+      target.joints[6].setLocalPosition(.15,.64,0);target.joints[6].setLocalEulerAngles(-28-panic*42,0,0);
+      target.joints[7].setLocalEulerAngles(38+panic*48,0,0);
       if(runX>5.8){target.entity.setLocalScale(1,1,1);target.civilianExited=true;target.entity.enabled=false;message.textContent='MÉDICO ATRAVESSOU A ÁREA — PROTEJA-O ATÉ O FIM DO SEGMENTO';}
     }
     if(target.alive&&target.entity.enabled&&target.archetype==='swarm'&&!target.spawning&&active&&!railMoving&&!waitingForRoute){
