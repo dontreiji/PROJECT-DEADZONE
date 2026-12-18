@@ -752,6 +752,19 @@ async function showBossBriefing() {
 
 function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
  if(!bossActive||!boss.enabled||bossPhase!=='vulnerable')return false;
+ if(currentBossKind==='cerberus'){
+  let chosen:typeof cerberusHeadGroups[number]|null=null,nearest=Infinity;
+  for(const head of cerberusHeadGroups){if(!head.root.enabled)continue;const d=raySphereEntry(origin,direction,head.root.getPosition(),.37);if(d!==null&&d<nearest){nearest=d;chosen=head;}}
+  if(!chosen)return false;
+  chosen.hp=Math.max(0,chosen.hp-baseDamage);bossHP=Math.max(0,bossHP-baseDamage);
+  if(chosen.hp===0){chosen.root.enabled=false;spawnMuzzleFlash(chosen.root.getPosition());message.textContent='CABEÇA '+(chosen.index+1)+' DO CERBERUS DESTRUÍDA!';}
+  if(cerberusForm===1&&chosen.hp===0){beginCerberusEnrage();return true;}
+  if(bossHP<=0){bossActive=false;boss.enabled=false;active=false;bossHud.style.display='none';bossMusicMode=false;score+=2500;awardRunGold();message.textContent='CERBERUS DERROTADO — PRÓXIMO ESTÁGIO LIBERADO · BÔNUS +2500 · PONTUAÇÃO: '+score;showStageClear();return true;}
+  bossHealthFill.style.width=(bossHP/(cerberusForm===1?3:12)*100)+'%';
+  bossHealthText.textContent=bossHP+' / '+(cerberusForm===1?3:12);
+  bossArmorStatus.textContent='CABEÇAS ATIVAS: '+cerberusHeadGroups.filter(h=>h.root.enabled).length+' / 3';
+  score+=180*scoreMultiplier;updateHud();return true;
+ }
  const remaining=bossArmorPlates.filter(p=>p.hp>0);
  if(remaining.length){
   let chosen:typeof bossArmorPlates[number]|null=null,nearest=Infinity;
@@ -776,9 +789,28 @@ function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
  return true;
 }
 
+function beginCerberusEnrage(){
+ cerberusForm=2;cerberusTransforming=true;cerberusTransformTime=0;bossHP=12;bossPhase='idle';bossPhaseTime=0;bossMusicTheme='cerberus';bossMusicMode=true;
+ for(const head of cerberusHeadGroups)if(head.root.enabled){head.hp=6;head.maxHp=6;}
+ bossPhaseLabel.textContent='FASE 02 // FÚRIA DAS DUAS CABEÇAS';bossHealthFill.style.width='100%';bossHealthText.textContent='12 / 12';
+ bossArmorStatus.textContent='TRANSFORMAÇÃO — DUAS CABEÇAS RESTANTES EM FÚRIA';bossArmorStatus.style.color='#ff7777';
+ message.textContent='CERBERUS ENTRA EM FÚRIA! DUAS CABEÇAS RESTANTES — NOVA FASE!';
+}
 function startBoss() {
   if (bossActive) return;
-  bossMusicMode = false; bossActive = true; boss.enabled = true; bossHP = 14;
+  bossMusicMode = true;bossMusicTheme=currentBossKind==='cerberus'?'cerberus':'titan';bossActive = true; boss.enabled = true;
+  if(currentBossKind==='cerberus'){
+    for(const child of boss.children)child.enabled=false;
+    cerberusModel.enabled=true;cerberusForm=1;cerberusTransforming=false;cerberusTransformTime=0;cerberusAttackHead=0;cerberusAttackCount=0;bossHP=3;
+    cerberusHeadGroups.forEach(h=>{h.root.enabled=true;h.hp=3;h.maxHp=3;h.root.setLocalEulerAngles(0,0,0);h.root.setLocalPosition((h.index-1)*.72,2.28,.62);});
+    bossHudName.textContent='CERBERUS // CÃO INFERNAL';bossPhaseLabel.textContent='FASE 01 // TRÊS CABEÇAS ATIVAS';
+    bossArmorStatus.textContent='PONTOS FRACOS: MANDÍBULAS DURANTE A ABERTURA';bossArmorStatus.style.color='#ffd27a';
+    bossHealthFill.style.width='100%';bossHealthText.textContent='3 / 3';bossHud.style.display='block';
+    boss.setPosition(0,0,-16);boss.setLocalScale(1,1,1);bossPhase='idle';bossPhaseTime=0;bossClock=0;
+    return;
+  }
+  for(const child of boss.children)child.enabled=true;
+  bossHudName.textContent='TITAN-01';bossPhaseLabel.textContent='FASE 01 // BLINDAGEM ATIVA';
   bossHud.style.display='block'; bossHealthFill.style.width='100%'; bossHealthText.textContent='14 / 14';
   boss.setPosition(0, 0, -16);
   bossPhase = 'idle'; bossPhaseTime = 0; bossAttackClock = 1.6;
