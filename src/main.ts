@@ -103,6 +103,8 @@ box('Far gantry left', new pc.Vec3(-2.7, 3.8, -8.9), new pc.Vec3(0.35, 0.3, 3.8)
 box('Far gantry right', new pc.Vec3(2.7, 3.8, -8.9), new pc.Vec3(0.35, 0.3, 3.8), concrete);
 box('Far gantry crossbeam', new pc.Vec3(0, 3.8, -8.9), new pc.Vec3(5.7, 0.3, 0.35), concrete);
 for (const z of [2.5, -5.2, -12.5, -18.2]) box('Industrial warning light', new pc.Vec3(0, 3.35, z), new pc.Vec3(0.8, 0.08, 0.08), gold);
+const ascentRamp = box('On-rails ascent ramp',new pc.Vec3(-0.15,0.02,-2.8),new pc.Vec3(7.5,0.2,4.4),concrete); ascentRamp.setEulerAngles(-5,0,-4);
+const descentRamp = box('On-rails descent ramp',new pc.Vec3(0.35,0.02,-7.4),new pc.Vec3(7.5,0.2,4.4),concrete); descentRamp.setEulerAngles(6,0,5);
 // Waist-high reinforced barricade: the player can lower behind it for cover.
 box('Cover barricade', new pc.Vec3(0, 0.48, 4.55), new pc.Vec3(5.8, 0.96, 0.72), coverMat);
 box('Cover left brace', new pc.Vec3(-2.55, 0.5, 4.5), new pc.Vec3(0.28, 1.05, 0.9), gold);
@@ -143,7 +145,7 @@ function makeLimb(parent: pc.Entity, name: string, y: number, length: number, ma
 function makeTarget(x: number, y: number, z: number, elite = false, civilian = false) {
   const root = new pc.Entity(civilian ? 'Civilian' : elite ? 'Elite hostile' : 'Hostile');
   root.setPosition(x, y, z); app.root.addChild(root);
-  const uniform = civilian ? green : elite ? gold : red;
+  const uniform = civilian ? medicWhite : elite ? gold : red;
   const torso = new pc.Entity('Torso');
   torso.addComponent('render', { type: 'capsule', material: uniform });
   torso.setLocalScale(elite ? 0.46 : 0.4, 0.48, 0.28); torso.setLocalPosition(0, 1.05, 0); root.addChild(torso);
@@ -151,6 +153,9 @@ function makeTarget(x: number, y: number, z: number, elite = false, civilian = f
   const head = new pc.Entity('Head'); head.addComponent('render', { type: 'sphere', material: headMat });
   head.setLocalScale(0.27, 0.29, 0.27); head.setLocalPosition(0, 0.22, 0); neck.addChild(head);
   if (civilian) {
+    const medicCap = new pc.Entity('Medic field cap'); medicCap.addComponent('render',{type:'box',material:civilianCloth}); medicCap.setLocalScale(0.3,0.09,0.3); medicCap.setLocalPosition(0,1.72,0); root.addChild(medicCap);
+    const chestCrossV = new pc.Entity('Medic chest cross vertical'); chestCrossV.addComponent('render',{type:'box',material:medicRed}); chestCrossV.setLocalScale(0.06,0.2,0.035); chestCrossV.setLocalPosition(0,1.08,0.16); root.addChild(chestCrossV);
+    const chestCrossH = new pc.Entity('Medic chest cross horizontal'); chestCrossH.addComponent('render',{type:'box',material:medicRed}); chestCrossH.setLocalScale(0.18,0.06,0.035); chestCrossH.setLocalPosition(0,1.08,0.16); root.addChild(chestCrossH);
     const satchel = new pc.Entity('Medic first-aid satchel');
     satchel.addComponent('render', { type: 'box', material: propMetal });
     satchel.setLocalScale(0.28, 0.34, 0.16);
@@ -1045,7 +1050,7 @@ acceptBossBriefing.addEventListener('click', () => {
   canvas.requestPointerLock?.();
 });
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
-startButton.addEventListener('click', () => { void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(0, 0.95, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 
@@ -1126,7 +1131,7 @@ app.on('update', (dt: number) => {
     if (railProgress >= 1) {
       railMoving = false;
       railCurveX=0; railCurveY=0; railPitch=0;
-      camera.setPosition(0,inCover?1.08:1.65,railToZ); camera.setEulerAngles(pitch,yaw,0);
+      camera.setPosition(inCover?coverLane*1.42:0,inCover?1.08:1.65,railToZ); camera.setEulerAngles(pitch,yaw,0);
       currentGroup = 1;
       if (longRouteRewardPending) { score += 500; longRouteRewardPending = false; message.textContent = 'ROTA LONGA CONCLUÍDA — BÔNUS DE EXPLORAÇÃO +500'; }
       const reinforcements = targets.filter(t => t.group === 1);
