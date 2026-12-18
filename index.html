@@ -20,7 +20,31 @@
     #bossHudMeta{display:flex;justify-content:space-between;font-size:11px;letter-spacing:2px;color:#f2c7c7;margin:4px 0 6px}
     #bossHealthTrack{height:18px;background:#280d10;border:1px solid #d65b5b;padding:2px;box-shadow:inset 0 0 8px #000}
     #bossHealthFill{height:100%;width:100%;background:linear-gradient(90deg,#7b0508,#ff2424 65%,#ff8b62);box-shadow:0 0 12px #f22;transition:width .18s ease-out}
-    #controls{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto;align-items:center}#musicToggle{padding:9px 12px;font-size:11px}#musicVolume{width:86px;accent-color:#e94b4b;pointer-events:auto}
+    #controls{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto;align-items:center}
+    #playerPortrait{position:absolute;left:22px;bottom:18px;width:112px;height:154px;z-index:2;pointer-events:none;filter:drop-shadow(0 3px 8px #000);--uniform:#244d83;--uniform-accent:#91c8ff}
+    #playerPortrait svg{width:100%;height:100%;overflow:visible}
+    #playerPortrait .uniform{fill:var(--uniform)}#playerPortrait .accent{fill:var(--uniform-accent)}
+    #playerPortrait.in-cover{transform:translateY(24px) scale(.88);transform-origin:bottom left}
+    #playerPortrait.in-cover .head-group{transform:translateY(9px)}
+    #pistolSkinArt{position:absolute;right:24px;bottom:18px;width:min(250px,25vw);height:115px;z-index:2;pointer-events:none;--gun-color:#252c32;--gun-accent:#aab5bd;filter:drop-shadow(0 6px 8px #000)}
+    #pistolSkinArt svg{width:100%;height:100%;overflow:visible}
+    #pistolSkinArt .gun-body{fill:var(--gun-color);stroke:#0a0c0f;stroke-width:4}
+    #pistolSkinArt .gun-accent{fill:var(--gun-accent)}
+    #currencyHud{position:absolute;right:24px;top:74px;padding:7px 12px;background:#080e13cc;border:1px solid #74838c;color:#f4d58a;font:bold 12px Arial;letter-spacing:1px;z-index:2}
+    #shopPanel,#buffPanel{position:absolute;inset:0;display:none;place-items:center;background:#03070bf0;z-index:20;padding:16px}
+    #shopWindow,#buffWindow{width:min(920px,100%);max-height:90vh;overflow:auto;padding:22px;background:linear-gradient(145deg,#111d26,#070b10);border:1px solid #647782;box-shadow:0 0 40px #000;color:#eaf2f6}
+    #shopHeader{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid #43545e;padding-bottom:10px}
+    #shopHeader h2,#buffWindow h2{letter-spacing:4px;color:#f0c56f}
+    .shop-section{margin-top:18px}.shop-section h3{font-size:13px;letter-spacing:3px;color:#9bd8e5}
+    .shop-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px}
+    .shop-item{padding:12px;background:#0a1117;border:1px solid #354650;display:grid;gap:8px}
+    .shop-item b{font-size:11px;letter-spacing:1px}.shop-item small{color:#e8c878;font-size:10px}
+    .swatch{height:48px;background:linear-gradient(135deg,var(--swatch) 0 65%,var(--accent) 65%);border:1px solid #71808a}
+    .shop-item button{padding:8px 5px;font-size:10px}.shop-item button:disabled{opacity:.55;cursor:default}
+    #buffWindow{text-align:center;width:min(820px,100%)}#buffChoices{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:22px}
+    #buffChoices button{min-height:116px;display:flex;flex-direction:column;gap:10px;justify-content:center;border-color:#b48a3c;background:#151b20}
+    #buffChoices button b{color:#ffd47c;letter-spacing:2px}#buffChoices button span{font-size:12px;color:#c1cbd0;line-height:1.4}
+    @media(max-width:650px){#playerPortrait{width:76px;height:110px;left:8px;bottom:8px}#pistolSkinArt{width:145px;height:76px;right:8px;bottom:8px}#currencyHud{top:54px;right:8px;font-size:10px}#controls{bottom:116px;flex-wrap:wrap;width:90%;justify-content:center}.top{padding:10px}}#musicToggle{padding:9px 12px;font-size:11px}#musicVolume{width:86px;accent-color:#e94b4b;pointer-events:auto}
     button{background:#18242c;color:#fff;border:1px solid #53636c;padding:12px 18px;font-weight:bold;letter-spacing:1px;cursor:pointer}
     button:hover{background:#293d48}
     #intro{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,#05090de8,#05090d99),radial-gradient(circle at center,#24343d,#070b0f);z-index:5}
@@ -77,9 +101,33 @@
   <div id="hud">
     <div class="top"><div class="brand">PROJECT: DEADZONE</div><div id="stats">VIDAS: 3<br>ALVO: 0 / 8<br>MUNIÇÃO: 12 / ∞</div></div>
     <div id="bossHud" aria-live="polite"><div id="bossHudName">TITAN-01</div><div id="bossHudMeta"><span>OMEGA CLASS</span><span id="bossHealthText">14 / 14</span></div><div id="bossHealthTrack"><div id="bossHealthFill"></div></div></div>
-    <div id="crosshair"></div><div id="ammoRack" aria-label="Munição do carregador"></div><div id="muzzleFlashOverlay"></div><div id="message">ELIMINE AS AMEAÇAS</div>
-    <div id="controls"><button id="cover">ENTRAR EM COVER [ESPAÇO]</button><button id="reload">RECARREGAR [R]</button><button id="musicToggle" aria-label="Alternar música">MÚSICA: ON</button><input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.42" aria-label="Volume da música"></div>
+    <div id="crosshair"></div>
+    <div id="currencyHud">GOLD 0 ◆ DIAMANTES 0</div>
+    <div id="playerPortrait" aria-label="Protagonista em uniforme policial azul">
+      <svg viewBox="0 0 140 190" role="img" aria-label="Retrato do protagonista">
+        <g class="head-group"><path d="M48 45Q47 17 70 16Q94 17 93 47L89 72Q83 89 70 89Q55 88 50 70Z" fill="#c99a78"/><path d="M45 42Q43 10 72 10Q99 12 96 45L88 35Q72 28 52 38Z" fill="#18232d"/><path d="M51 56Q70 63 90 55" fill="none" stroke="#5a342b" stroke-width="3"/><path d="M63 71Q71 75 79 70" fill="none" stroke="#6f4035" stroke-width="2"/></g>
+        <path class="uniform" d="M38 91L52 82H88L103 92L126 125L111 140L100 128V183H40V128L29 141L14 126Z"/>
+        <path class="accent" d="M53 84L70 105L87 84L80 80H60Z"/><path d="M68 104L70 157" stroke="#111a24" stroke-width="3"/>
+        <path class="accent" d="M93 98L108 112L100 121L87 106Z"/><path d="M97 117L116 129L109 139L91 128Z" fill="#c99a78"/>
+        <path d="M44 108L25 127L33 137L51 119Z" fill="#c99a78"/>
+        <path d="M57 111H83V119H57Z" fill="#17212b"/><path d="M63 113H77V117H63Z" class="accent"/>
+        <path d="M38 183H102" stroke="#0a1016" stroke-width="8"/>
+      </svg>
+    </div>
+    <div id="pistolSkinArt" aria-label="Pistola equipada">
+      <svg viewBox="0 0 300 140" role="img" aria-label="Pistola semiautomática">
+        <path class="gun-body" d="M34 39L222 39L254 50L261 68L232 79L192 79L181 123L142 123L131 78L65 78L52 67L34 67Z"/>
+        <path class="gun-accent" d="M50 44H211L231 53H54Z"/><path class="gun-body" d="M72 78H137L151 128H108L94 92H72Z"/>
+        <path class="gun-accent" d="M107 89L133 89L143 119H119Z"/><path class="gun-body" d="M218 42H273L284 52V65H258L247 57H218Z"/>
+        <path d="M85 53H180M197 59H222" stroke="#d6e0e5" stroke-opacity=".45" stroke-width="3"/>
+        <path class="gun-accent" d="M32 38H223V43H32Z"/>
+      </svg>
+    </div>
+    <div id="ammoRack" aria-label="Munição do carregador"></div><div id="muzzleFlashOverlay"></div><div id="message">ELIMINE AS AMEAÇAS</div>
+    <div id="controls"><button id="cover">ENTRAR EM COVER [ESPAÇO]</button><button id="reload">RECARREGAR [R]</button><button id="shopButton">ARSENAL</button><button id="musicToggle" aria-label="Alternar música">MÚSICA: ON</button><input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.42" aria-label="Volume da música"></div>
   </div>
+  <div id="shopPanel"><div id="shopWindow"><div id="shopHeader"><div><div class="sub">QUARTEL-GENERAL // PERSONALIZAÇÃO</div><h2>ARSENAL & UNIFORMES</h2></div><button id="closeShop">FECHAR</button></div><div id="shopContent"></div></div></div>
+  <div id="buffPanel"><div id="buffWindow"><div class="sub">RECOMPENSA DE SEGMENTO</div><h2>ESCOLHA UM BUFF</h2><p>O efeito escolhido permanece ativo até o fim desta corrida.</p><div id="buffChoices"></div></div></div>
   <div id="routeChoice"><div id="routePanel"><div class="sub">DECISÃO TÁTICA</div><h2>ESCOLHA SUA ROTA</h2><p>O caminho escolhido define o tempo até o próximo combate e as recompensas disponíveis.</p><div class="route-options"><button id="shortRoute"><strong>ROTA CURTA</strong>Deslocamento rápido<br>Sem bônus adicional</button><button id="longRoute"><strong>ROTA LONGA</strong>Mais exploração<br>Recompensa extra: +500 pontos</button></div></div></div>
   <div id="bossWarningOverlay" aria-hidden="true"><div class="warning-content"><span class="warning-mark">!</span><span class="warning-word">WARNING</span><span class="warning-mark">!</span></div></div>
   <div id="bossBriefing" role="dialog" aria-modal="true" aria-labelledby="bossBriefingTitle">
