@@ -757,7 +757,7 @@ function applyBossShot(origin:pc.Vec3,direction:pc.Vec3,baseDamage=1):boolean{
  if(!bossActive||!boss.enabled||bossPhase!=='vulnerable')return false;
  if(currentBossKind==='cerberus'){
   let chosen:typeof cerberusHeadGroups[number]|null=null,nearest=Infinity;
-  for(const head of cerberusHeadGroups){if(!head.root.enabled)continue;const d=raySphereEntry(origin,direction,head.root.getPosition(),.37);if(d!==null&&d<nearest){nearest=d;chosen=head;}}
+  for(const head of cerberusHeadGroups){if(!head.root.enabled)continue;const d=raySphereEntry(origin,direction,head.mouth.getPosition(),.18);if(d!==null&&d<nearest){nearest=d;chosen=head;}}
   if(!chosen)return false;
   chosen.hp=Math.max(0,chosen.hp-baseDamage);bossHP=Math.max(0,bossHP-baseDamage);
   if(chosen.hp===0){chosen.root.enabled=false;spawnMuzzleFlash(chosen.root.getPosition());message.textContent='CABEÇA '+(chosen.index+1)+' DO CERBERUS DESTRUÍDA!';}
@@ -839,7 +839,7 @@ let musicNoise: AudioBuffer | null = null;
 let musicEnabled = localStorage.getItem('deadzoneMusicEnabled') !== 'false';
 let musicLevel = Number(localStorage.getItem('deadzoneMusicVolume') || '0.42');
 let musicStep = 0;
-let bossMusicTheme:'titan'|'cerberus'='titan';
+let bossMusicTheme:'titan'|'cerberus'|'cerberusEnraged'='titan';
 let nextMusicStepAt = 0;
 let musicBpm = 112;
 musicVolume.value = String(musicLevel);
@@ -1408,7 +1408,7 @@ function shoot() {
   }
   if (bossActive && boss.enabled && bossPhase === 'vulnerable' && currentBossKind==='cerberus') {
     let nearestHead:typeof cerberusHeadGroups[number]|null=null,nearestHeadDistance=Infinity;
-    for(const head of cerberusHeadGroups){if(!head.root.enabled)continue;const v=head.root.getPosition().clone().sub(playerShotStart),d=v.length();if(v.normalize().dot(direction)>.95&&d<nearestHeadDistance){nearestHead=head;nearestHeadDistance=d;}}
+    for(const head of cerberusHeadGroups){if(!head.root.enabled)continue;const v=head.mouth.getPosition().clone().sub(playerShotStart),d=v.length();if(v.normalize().dot(direction)>.95&&d<nearestHeadDistance){nearestHead=head;nearestHeadDistance=d;}}
     if(nearestHead){nearestShotDistance=nearestHeadDistance;playerShotEnd=nearestHead.root.getPosition().clone();}
   } else if (bossActive && boss.enabled && bossPhase === 'vulnerable' && bossCoreGlow.enabled) {
     const bossPoint = bossCoreGlow.getPosition().clone();
@@ -1651,8 +1651,8 @@ app.on('update', (dt: number) => {
         }else if(bossPhase==='recovery'){
           const head=cerberusHeadGroups[cerberusAttackHead];
           if(head?.root.enabled){head.root.setLocalEulerAngles(0,0,0);head.root.setLocalPosition((cerberusAttackHead-1)*.72,2.28,.62);head.mouth.setLocalScale(.28,.075,.08);}
-          clearBossAttackMarker();if(bossPhaseTime>=.62){bossPhase='vulnerable';bossPhaseTime=0;message.textContent=cerberusForm===1?'MANDÍBULA EXPOSTA — ATAQUE UMA DAS CABEÇAS!':'DUAS CABEÇAS EM FÚRIA — APROVEITE A ABERTURA!';}
-        }else if(bossPhase==='vulnerable'&&bossPhaseTime>=1.35){clearBossAttackMarker();
+          clearBossAttackMarker();if(bossPhaseTime>=.62){bossPhase='vulnerable';bossPhaseTime=0;const exposed=cerberusHeadGroups[cerberusAttackHead];if(exposed?.root.enabled){exposed.root.setLocalEulerAngles(-14,0,0);exposed.mouth.setLocalScale(.28,.16,.12);}message.textContent=cerberusForm===1?'MANDÍBULA EXPOSTA — ATAQUE UMA DAS CABEÇAS!':'DUAS CABEÇAS EM FÚRIA — APROVEITE A ABERTURA!';}
+        }else if(bossPhase==='vulnerable'&&bossPhaseTime>=1.35){clearBossAttackMarker();const exposed=cerberusHeadGroups[cerberusAttackHead];if(exposed?.root.enabled){exposed.root.setLocalEulerAngles(0,0,0);exposed.mouth.setLocalScale(.28,.075,.08);}
           bossPhase='idle';bossPhaseTime=0;cerberusHeadGroups.forEach(h=>{if(h.root.enabled)h.root.setLocalPosition((h.index-1)*.72,2.28,.62);});
           message.textContent='CERBERUS PREPARA O PRÓXIMO ATAQUE...';
         }
