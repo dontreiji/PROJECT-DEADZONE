@@ -457,7 +457,7 @@ async function startProceduralMusic() {
   if (!musicContext) return;
   try {
     await musicContext.resume();
-    if (!musicStep) nextMusicStepAt = musicContext.currentTime + 0.06;
+    nextMusicStepAt = musicContext.currentTime + 0.06;
     setMusicLevel();
   } catch { musicToggle.textContent = 'CLIQUE PARA ATIVAR ÁUDIO'; }
 }
