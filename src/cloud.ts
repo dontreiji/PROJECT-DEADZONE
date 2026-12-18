@@ -61,7 +61,8 @@ export async function saveCloudProgress(saveData: Record<string, string>): Promi
   const { data: { user }, error: userError } = await db.auth.getUser();
   if (userError) throw userError;
   if (!user) throw new Error('Sessão expirada. Entre novamente.');
-  const nickname = String(user.user_metadata?.nickname ?? user.email?.split('@')[0] ?? 'PLAYER').slice(0, 20);
+  const rawNickname = String(user.user_metadata?.nickname ?? '').trim();
+  const nickname = (rawNickname || user.email?.split('@')[0] || 'PLAYER').slice(0, 20);
   const { error } = await db.from('player_saves').upsert({
     user_id: user.id, nickname, save_data: saveData, updated_at: new Date().toISOString()
   }, { onConflict: 'user_id' });
