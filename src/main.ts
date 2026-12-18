@@ -61,7 +61,7 @@ function addSceneLight(name:string,type:'directional'|'point',color:pc.Color,int
  e.setPosition(position);e.setEulerAngles(angles.x,angles.y,angles.z);app.root.addChild(e);return e;
 }
 const keyLight=addSceneLight('Warm cinematic key light','directional',new pc.Color(1,.91,.78),2.15,new pc.Vec3(0,8,4),new pc.Vec3(38,-24,0),30,true);
-const fillLight=addSceneLight('Cool soft fill light',pc.LIGHTTYPE_DIRECTIONAL,new pc.Color(.72,.84,1),1.05,new pc.Vec3(0,5,0),new pc.Vec3(18,145,0));
+const fillLight=addSceneLight('Cool soft fill light','directional',new pc.Color(.72,.84,1),1.05,new pc.Vec3(0,5,0),new pc.Vec3(18,145,0));
 const stageWash=addSceneLight('Forward stage wash','point',new pc.Color(.72,.84,1),1.65,new pc.Vec3(0,3.8,-10),new pc.Vec3(0,0,0),26,false);
 
 const camera = new pc.Entity('Camera');
@@ -549,7 +549,7 @@ function playPlayerShotFeedback() {
   window.setTimeout(() => muzzleFlashOverlay.classList.remove('flash'), 105);
 }
 for (const target of targets) {
-  if (target.civilian || target.archetype==='swarm') continue;
+  if (target.civilian) continue;
   aiStates.set(target, { phase: 'advance', timer: 0, origin: target.entity.getPosition().clone(),
     destination: target.entity.getPosition().clone(), attackCooldown: 1.8 + Math.random() * 1.5 });
 }
@@ -1461,6 +1461,7 @@ acceptBossBriefing.addEventListener('click', () => {
 });
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
 runMenuButton.addEventListener('click',()=>{runEndPanel.style.display='none';intro.style.display='grid';});
+ runAgainButton.addEventListener('click',()=>{runEndPanel.style.display='none';stagePanel.style.display='none';startButton.click();});
 runAgainButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
 runShopButton.addEventListener('click',()=>{runEndPanel.style.display='none';openShop();});
 nextStageButton.addEventListener('click',beginNextStage);
@@ -1604,23 +1605,27 @@ app.on('update', (dt: number) => {
     }
     if (target.civilian && target.alive && target.entity.enabled && !target.spawning && active && !railMoving && !waitingForRoute && currentGroup===1) {
       target.civilianRunElapsed+=dt;
-      const runX=-5.7+target.civilianRunElapsed*8.2;
+      const runX=-5.7+target.civilianRunElapsed*3.35;
       target.entity.setPosition(runX,0,-9.25);
-      const phase=target.civilianRunElapsed*15;
-      target.rightShoulder.setLocalEulerAngles(-24+Math.sin(phase)*24,0,-12);
-      target.rightElbow.setLocalEulerAngles(-38-Math.sin(phase)*18,0,0);
-      target.joints[0].setLocalEulerAngles(-35+Math.sin(phase+Math.PI)*42,0,13);
-      target.joints[1].setLocalEulerAngles(-48+Math.sin(phase)*28,0,0);
-      target.joints[2].setLocalEulerAngles(-35+Math.sin(phase)*42,0,-13);
-      target.joints[3].setLocalEulerAngles(-48-Math.sin(phase)*28,0,0);
-      target.entity.setEulerAngles(0,0,0);
-      target.headJoint.setLocalEulerAngles(Math.sin(phase)*3,0,0);
-      if(runX>5.8){target.civilianExited=true;target.entity.enabled=false;message.textContent='MÉDICO ATRAVESSOU A ÁREA — PROTEJA-O ATÉ O FIM DO SEGMENTO';}
+      const phase=target.civilianRunElapsed*10.5;
+      const panic=Math.sin(phase),bob=Math.abs(Math.sin(phase*2))*.035;
+      target.entity.setLocalScale(1,.82,1);target.entity.setEulerAngles(0,0,-9+panic*1.8);
+      target.torso.setLocalPosition(0,.88+bob,0);target.torso.setLocalEulerAngles(-13,0,0);
+      target.headJoint.setLocalPosition(0,1.28+bob,0);target.headJoint.setLocalEulerAngles(8+panic*5,0,0);
+      target.rightShoulder.setLocalPosition(.27,1.14,0);target.rightShoulder.setLocalEulerAngles(-62+panic*32,0,-24);
+      target.rightElbow.setLocalEulerAngles(-68-panic*24,0,0);
+      target.joints[0].setLocalPosition(-.27,1.14,0);target.joints[0].setLocalEulerAngles(-58-panic*34,0,22);
+      target.joints[1].setLocalEulerAngles(-62+panic*26,0,0);
+      target.joints[2].setLocalPosition(-.15,.64,0);target.joints[2].setLocalEulerAngles(-28+panic*42,0,0);
+      target.joints[3].setLocalEulerAngles(38-panic*48,0,0);
+      target.joints[4].setLocalPosition(.15,.64,0);target.joints[4].setLocalEulerAngles(-28-panic*42,0,0);
+      target.joints[5].setLocalEulerAngles(38+panic*48,0,0);
+      if(runX>5.8){target.entity.setLocalScale(1,1,1);target.civilianExited=true;target.entity.enabled=false;message.textContent='MÉDICO ATRAVESSOU A ÁREA — PROTEJA-O ATÉ O FIM DO SEGMENTO';}
     }
     if(target.alive&&target.entity.enabled&&target.archetype==='swarm'&&!target.spawning&&active&&!railMoving&&!waitingForRoute){
       const p=target.entity.getPosition();const t=performance.now()/1000;target.entity.setPosition(p.x+Math.sin(t*10+p.z)*dt*.22,Math.max(0,p.y)+Math.sin(t*12+p.x)*dt*.12,p.z);target.entity.setEulerAngles(0,Math.sin(t*7+p.x)*18,Math.sin(t*9+p.z)*9);
     }
-    if (target.alive && target.entity.enabled && !target.civilian && target.archetype!=='swarm' && !target.spawning && active && !railMoving && !waitingForRoute) {
+    if (target.alive && target.entity.enabled && !target.civilian && !target.spawning && active && !railMoving && !waitingForRoute) {
       const ai = aiStates.get(target);
       if (ai) {
         ai.timer += dt;
