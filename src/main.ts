@@ -1701,9 +1701,10 @@ if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostna
   }));
 }
 if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
-  (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void; forceCerberusEncounter: () => void; forceBossEncounter: (kind:BossId) => void; damageCerberusHead: (index:number) => void } }).__DEADZONE_TEST__ = {
+  (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void; forceCerberusEncounter: () => void; forceBossEncounter: (kind:BossId) => void; completeBossForTest: (kind:BossId) => void; damageCerberusHead: (index:number) => void } }).__DEADZONE_TEST__ = {
     forceRunEnd: () => showRunEnd(),
     forceBossEncounter: (kind:BossId) => { developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;targets.forEach(t=>{t.alive=false;t.entity.enabled=false;});active=true;void showBossBriefing(); },
+    completeBossForTest: (kind:BossId) => { developerTestMode=false;registerBossDefeat(kind); },
     forceCerberusEncounter: () => { developerTestMode=true;developerBossOverride='cerberus';currentBossKind='cerberus';bossBriefingShown=false;void showBossBriefing(); },
     damageCerberusHead: (index:number) => {
       const head=cerberusHeadGroups[index];if(!head||!head.root.enabled)return;
