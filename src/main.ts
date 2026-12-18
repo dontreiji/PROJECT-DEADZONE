@@ -205,6 +205,53 @@ function applyRandomEnvironment(){
  if(idx===3){for(let i=0;i<10;i++){const x=(Math.random()-.5)*10,z=-3-Math.random()*18;add('Desert sandstone boulder',x,.35,z,.6+Math.random(),.6+Math.random(),.6+Math.random(),i%2?detail:base,'sphere');}add('Desert sun disc',0,3.7,-22,2.6,2.6,.3,glow,'sphere');}
  if(idx===4){for(const x of [-5,5])for(const z of [-5,-11,-17]){add('Urban building facade',x,2,z,1.8,4,3.2,base);add('Urban lit windows',x+(x<0?1:-1),2.4,z+.12,.08,1.7,2.3,glow);}add('Street light pole',-3.9,2,-8,.12,4,.12,detail);add('Parked vehicle',3.5,.55,-14,2.2,.9,3.4,detail);}
  if(idx===5){for(const x of [-5,5])for(const z of [-6,-12,-18]){add('Mall storefront',x,1.5,z,1.2,2.8,3.4,base);add('Store illuminated sign',x,2.8,z+1.75,1.35,.24,.08,glow);}add('Mall kiosk',0,.75,-12,1.5,1.5,1.1,detail);add('Escalator side rail',-2.8,.65,-17,1.2,.18,4,glow);}
+
+ // Additional modular dressing: layered trims, structural ribs, signage and small props
+ // create denser silhouettes without placing blockers in the central shooting lane.
+ for(const z of [-4,-8,-12,-16,-20]){
+  if(idx===0){
+   add('Factory vertical pipe',-5.35,1.55,z,.13,3.1,.13,detail,'cylinder');
+   add('Factory pipe elbow',-4.85,2.9,z,.42,.16,.16,glow);
+   add('Factory hazard stripe panel',4.95,1.15,z,.06,.8,1.25,gold);
+   add('Factory overhead truss',0,3.65,z,9.8,.12,.16,detail);
+  }else if(idx===1){
+   for(const x of [-4.85,4.85]){
+    add('Mansion wall panel',x,1.65,z,.12,2.2,2.1,base);
+    add('Mansion gilded molding',x+(x<0?.08:-.08),2.75,z,.08,.09,2.25,glow);
+    add('Mansion sconce',x<0?-4.55:4.55,2.35,z,.24,.42,.22,glow,'sphere');
+   }
+  }else if(idx===2){
+   add('Spaceship floor light',0,.035,z,8.5,.035,.12,glow);
+   add('Spaceship ceiling conduit',0,3.45,z,8.8,.08,.12,detail,'cylinder');
+   for(const x of [-4.9,4.9])add('Spaceship status screen',x,1.85,z,.08,.9,.68,glow);
+  }else if(idx===3){
+   add('Desert rock spire',-5.2,.9,z,.9,1.8,.8,detail,'sphere');
+   add('Desert weathered marker',4.9,1.25,z,.2,2.5,.2,base);
+   add('Desert hanging fabric',4.65,2.3,z,.08,.9,1.25,glow);
+  }else if(idx===4){
+   for(const x of [-5.1,5.1]){
+    add('Urban window grid',x,2.05,z,.07,1.8,2.35,glow);
+    add('Urban facade ledge',x<0?-4.9:4.9,1.05,z,.22,.12,2.7,detail);
+    add('Urban neon sign',x<0?-4.65:4.65,2.95,z,.12,.42,1.35,glow);
+   }
+  }else if(idx===5){
+   for(const x of [-5,5]){
+    add('Mall glass storefront frame',x,1.5,z,.12,2.8,2.8,glow);
+    add('Mall upper balcony fascia',x,3.15,z,.3,.12,3.1,detail);
+    add('Mall hanging wayfinding sign',x<0?-4.4:4.4,2.8,z,.08,.48,1.2,base);
+   }
+  }else{
+   add('Club laser emitter',-4.65,3.2,z,.28,.22,.28,glow,'sphere');
+   add('Club wall acoustic panel',4.9,1.8,z,.18,2.4,1.9,base);
+   add('Club LED floor tile',0,.025,z,8.5,.035,.18,detail);
+  }
+ }
+ for(let i=0;i<18;i++){
+  const z=-3.5-Math.random()*18;
+  const side=Math.random()<.5?-1:1;
+  const x=side*(3.7+Math.random()*1.35);
+  add('Biome small environmental prop',x,.35+Math.random()*.35,z,.22+Math.random()*.25,.5+Math.random()*.7,.2+Math.random()*.25,i%3===0?glow:detail,i%4===0?'cylinder':'box');
+ }
  if(idx===6){add('Club DJ stage',0,.45,-19,4.5,.9,1.2,base);add('Club subwoofer left',-4,1.2,-18,1.2,2.4,.8,detail);add('Club subwoofer right',4,1.2,-18,1.2,2.4,.8,detail);for(const z of [-5,-9,-13,-17]){add('Neon magenta beam',-4.8,3,z,.08,.08,3,glow);add('Neon cyan beam',4.8,3,z,.08,.08,3,detail);}add('Disco sphere',0,3.4,-8,.8,.8,.8,glow,'sphere');}
  app.scene.ambientLight=idx===3?new pc.Color(.62,.48,.32):idx===6?new pc.Color(.18,.2,.35):idx===2?new pc.Color(.28,.42,.5):new pc.Color(.42,.46,.5);
  camera.camera!.clearColor=idx===3?new pc.Color(.42,.27,.16):idx===6?new pc.Color(.025,.018,.08):idx===2?new pc.Color(.015,.065,.1):new pc.Color(.035,.055,.07);
