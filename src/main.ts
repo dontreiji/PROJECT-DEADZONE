@@ -973,7 +973,7 @@ function shoot() {
   if (bestProp && bestPropDistance < bestDistance) { damageDestructibleProp(bestProp); return; }
   let medic: Target | null=null, medicDist=Infinity;
   for (const t of targets) { if(!t.civilian||!t.alive||!t.entity.enabled) continue; const v=t.torso.getPosition().clone().sub(playerShotStart); const d=v.length(); if(v.normalize().dot(direction)>0.968&&d<medicDist){medic=t;medicDist=d;} }
-  if(medic&&medicDist<bestDistance){ medic.alive=false; medic.deathTime=0; medic.deathVelocity=new pc.Vec3((Math.random()-0.5)*0.8,0.7,-0.2); medic.deathAngularVelocity=new pc.Vec3(0,0,90); medic.jointPose=medic.joints.map(()=> (Math.random()-0.5)*25); medic.jointVelocity=medic.joints.map(()=>0); lives=Math.max(0,lives-1); message.textContent='REFÉM ATINGIDO! KIT DE CURA PERDIDO · -1 VIDA'; if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;} updateHud(); return; }
+  if(medic&&medicDist<bestDistance){ medic.alive=false; medic.deathTime=0; medic.deathVelocity=new pc.Vec3((Math.random()-0.5)*0.8,0.7,-0.2); medic.deathAngularVelocity=new pc.Vec3(0,0,90); medic.jointPose=medic.joints.map(()=> (Math.random()-0.5)*25); medic.jointVelocity=medic.joints.map(()=>0); lives=Math.max(0,lives-1); message.textContent='REFÉM ATINGIDO! KIT DE CURA PERDIDO · -1 VIDA'; if(lives<=0){active=false;document.exitPointerLock?.();message.textContent='VOCÊ FOI ELIMINADO — PONTUAÇÃO: '+score;awardRunGold();} updateHud(); return; }
   if (bossActive && boss.enabled) {
     const weakPos = bossCoreGlow.getPosition();
     const bodyPos = bossBody.getPosition();
