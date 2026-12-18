@@ -1070,6 +1070,15 @@ function speakActionCallout() {
 function scheduleMusicStep(time: number, step: number, bpm: number, intensity: number, bossMode: boolean) {
   const beat = step % 16;
   if (bossMode) {
+    if(bossMusicTheme==='hydra'){
+      const root=46.25,pattern=[0,3,7,10,5,3,12,10,0,5,7,14,10,7,3,1],sixteenth=60/bpm/4;
+      if(beat%4===0)musicKick(time,1.05);if(beat===6||beat===14)musicNoiseHit(time,.26,.2,620,1.5);
+      if(beat%2===1)musicNoiseHit(time,.055,.075,2800,.85);
+      if(beat%4===2){const f=root*Math.pow(2,pattern[beat]/12);musicBass(time,f,sixteenth*3.5,1.2,true);musicTone(time,f*1.5,sixteenth*2.4,'triangle',.045,750);}
+      if(beat===0||beat===8){musicTone(time,92.5,.58,'sawtooth',.07,380);musicTone(time+0.04,138.6,.4,'square',.03,900);}
+      if(beat===4||beat===12)musicTone(time,55,.34,'sine',.12,180);
+      return;
+    }
     if(bossMusicTheme!=='titan'){
       const enraged=bossMusicTheme==='cerberusEnraged',root=enraged?65.41:55,pattern=[0,0,7,3,10,7,5,1,0,0,12,10,7,5,3,1],sixteenth=60/bpm/4;
       if(beat%4===0)musicKick(time,1.12);if(enraged&&beat%2===0)musicKick(time,.52);
@@ -1138,7 +1147,7 @@ function updateProceduralMusic(dt: number) {
   if ((!active && !buffSelectionOpen) || !musicContext || !musicEnabled || musicContext.state !== 'running') return;
   const progression = Math.min(1, eliminated / 7 + (currentGroup ? 0.18 : 0));
   const bossMode = bossMusicMode || (bossActive && boss.enabled);
-  const targetBpm = bossMode ? (bossMusicTheme==='cerberusEnraged'?172:156) : 112 + progression * 32;
+  const targetBpm = bossMode ? (bossMusicTheme==='cerberusEnraged'?172:bossMusicTheme==='hydra'?164:156) : 112 + progression * 32;
   musicBpm += (targetBpm - musicBpm) * Math.min(1, dt * 0.45);
   const intensity = bossMode ? 1 : 0.36 + progression * 0.54;
   const stepDuration = 60 / musicBpm / 4;
@@ -1784,6 +1793,7 @@ window.addEventListener('keydown', (event) => {
     if (coverMode === 'hold') beginCoverHold('keyboard'); else if (!event.repeat) toggleCover();
   }
   if (event.code === 'KeyR') reload();
+  if(event.code==='KeyQ'&&!event.repeat){event.preventDefault();cycleElementalAmmo();}
   
 });
 window.addEventListener('keyup', (event) => {
@@ -1819,7 +1829,7 @@ achievementButton.addEventListener('click',()=>{renderAchievements();achievement
 closeAchievements.addEventListener('click',()=>{achievementPanel.style.display='none';});
 achievementPanel.addEventListener('click',event=>{if(event.target===achievementPanel)achievementPanel.style.display='none';});
 renderAchievements();updateBossChoiceUI();
-startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;developerTestMode=false;developerBossOverride=null;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=bossProgress.abilities.includes('cerberus_hunt')?2:1;lives=bossProgress.abilities.includes('titan_reactor')?4:3;score=0;eliminated=0;ammo=12;bonusRunGold=0;sniperAmmo=0;shotgunAmmo=0;setRunWeapon('pistol');void startProceduralMusic();active=false;inCover=false;coverHeld=false;deploymentActive=true;deploymentTime=0;deploymentOverlay.style.display='grid';deploymentProgress.style.width='0%';camera.setPosition(-1.45,2.25,10.1);camera.setEulerAngles(pitch-3.2,yaw+8,0);camera.camera!.fov=78;const now=performance.now()/1000;targets.filter(t=>t.group===0&&!t.civilian).forEach(t=>t.spawnTime=now);intro.style.display='none';canvas.focus();canvas.requestPointerLock?.(); });
+startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;developerTestMode=false;developerBossOverride=null;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=bossProgress.abilities.includes('cerberus_hunt')?2:1;lives=bossProgress.abilities.includes('titan_reactor')?4:3;score=0;eliminated=0;ammo=12;bonusRunGold=0;sniperAmmo=0;shotgunAmmo=0;setRunWeapon('pistol');refillElementalAmmo();void startProceduralMusic();active=false;inCover=false;coverHeld=false;deploymentActive=true;deploymentTime=0;deploymentOverlay.style.display='grid';deploymentProgress.style.width='0%';camera.setPosition(-1.45,2.25,10.1);camera.setEulerAngles(pitch-3.2,yaw+8,0);camera.camera!.fov=78;const now=performance.now()/1000;targets.filter(t=>t.group===0&&!t.civilian).forEach(t=>t.spawnTime=now);intro.style.display='none';canvas.focus();canvas.requestPointerLock?.(); });
 document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== canvas) return; });
 window.addEventListener('resize', () => app.resizeCanvas());
 if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
@@ -1830,7 +1840,7 @@ if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
 // Test-only controls are exposed in Vite development mode for deterministic browser lifecycle tests.
 if (import.meta.env.DEV && (location.hostname === '127.0.0.1' || location.hostname === 'localhost')) {
   const devPanel=document.createElement('div');devPanel.id='developerBossPanel';devPanel.style.cssText='margin-top:12px;padding:10px;border:1px dashed #ff9b62;background:#21150f;color:#ffe2cf;text-align:left';
-  devPanel.innerHTML='<strong style="display:block;font-size:10px;letter-spacing:2px;margin-bottom:8px">DEV ONLY // BOSS TEST ARENA</strong><button type="button" data-boss="cerberus">TESTAR CERBERUS DIRETO</button><button type="button" data-boss="titan">TESTAR TITAN-01 DIRETO</button><small style="display:block;margin-top:6px;font-size:9px">Disponível somente no servidor local de desenvolvimento. Não incluído no build público.</small>';
+  devPanel.innerHTML='<strong style="display:block;font-size:10px;letter-spacing:2px;margin-bottom:8px">DEV ONLY // BOSS TEST ARENA</strong><button type="button" data-boss="cerberus">TESTAR CERBERUS DIRETO</button><button type="button" data-boss="titan">TESTAR TITAN-01 DIRETO</button><button type="button" data-boss="hydra">TESTAR HYDRA DIRETO</button><small style="display:block;margin-top:6px;font-size:9px">Disponível somente no servidor local de desenvolvimento. Não incluído no build público.</small>';
   document.querySelector('#panel')?.appendChild(devPanel);
   devPanel.querySelectorAll<HTMLButtonElement>('button[data-boss]').forEach(button=>button.addEventListener('click',()=>{
     const kind=button.dataset.boss as BossId;developerTestMode=true;developerBossOverride=kind;bossBriefingShown=false;bossBriefingOpen=false;bossActive=false;deploymentActive=false;deploymentOverlay.style.display='none';targets.forEach(t=>{t.alive=false;t.entity.enabled=false;});active=true;inCover=false;coverHeld=false;coverHoldSource=null;camera.setPosition(0,1.65,5.8);camera.setEulerAngles(pitch,yaw,0);intro.style.display='none';applyRandomEnvironment();void startProceduralMusic();void showBossBriefing();
