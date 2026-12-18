@@ -15,7 +15,7 @@
     #crosshair:after,#crosshair:before{content:"";position:absolute;background:#fff;width:2px;height:8px;left:10px;top:-5px}
     #crosshair:after{top:19px}
     #message{position:absolute;left:50%;top:64%;transform:translateX(-50%);font-weight:bold;letter-spacing:2px;color:#ffcf78}
-    #controls{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto}
+    #controls{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:10px;pointer-events:auto;align-items:center}#musicToggle{padding:9px 12px;font-size:11px}#musicVolume{width:86px;accent-color:#e94b4b;pointer-events:auto}
     button{background:#18242c;color:#fff;border:1px solid #53636c;padding:12px 18px;font-weight:bold;letter-spacing:1px;cursor:pointer}
     button:hover{background:#293d48}
     #intro{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(90deg,#05090de8,#05090d99),radial-gradient(circle at center,#24343d,#070b0f);z-index:5}
@@ -44,7 +44,7 @@
 
     h1{font-size:clamp(30px,6vw,56px);line-height:1;margin:0 0 12px;letter-spacing:3px}
     h1 span{color:#e94b4b}p{color:#b7c4ca;line-height:1.6}.sub{font-size:12px;letter-spacing:4px;color:#9aaab2}
-    @media(max-width:600px){.top{padding:12px}.brand{font-size:14px}#controls{bottom:10px}button{padding:10px}}
+    @media(max-width:600px){.top{padding:12px}.brand{font-size:14px}#controls{bottom:10px;gap:5px}button{padding:10px}#musicVolume{width:54px}#musicToggle{font-size:9px;padding:8px 6px}}
   </style>
 </head>
 <body>
@@ -53,7 +53,7 @@
   <div id="hud">
     <div class="top"><div class="brand">PROJECT: DEADZONE</div><div id="stats">VIDAS: 3<br>ALVO: 0 / 8<br>MUNIÇÃO: 12 / ∞</div></div>
     <div id="crosshair"></div><div id="ammoRack" aria-label="Munição do carregador"></div><div id="muzzleFlashOverlay"></div><div id="message">ELIMINE AS AMEAÇAS</div>
-    <div id="controls"><button id="cover">ENTRAR EM COVER [ESPAÇO]</button><button id="reload">RECARREGAR [R]</button></div>
+    <div id="controls"><button id="cover">ENTRAR EM COVER [ESPAÇO]</button><button id="reload">RECARREGAR [R]</button><button id="musicToggle" aria-label="Alternar música">MÚSICA: ON</button><input id="musicVolume" type="range" min="0" max="1" step="0.01" value="0.42" aria-label="Volume da música"></div>
   </div>
   <div id="routeChoice"><div id="routePanel"><div class="sub">DECISÃO TÁTICA</div><h2>ESCOLHA SUA ROTA</h2><p>O caminho escolhido define o tempo até o próximo combate e as recompensas disponíveis.</p><div class="route-options"><button id="shortRoute"><strong>ROTA CURTA</strong>Deslocamento rápido<br>Sem bônus adicional</button><button id="longRoute"><strong>ROTA LONGA</strong>Mais exploração<br>Recompensa extra: +500 pontos</button></div></div></div>
   <div id="intro"><div id="panel"><div class="sub">PLAYCANVAS • BROWSER PROTOTYPE</div><h1>PROJECT:<br><span>DEADZONE</span></h1><p>Um FPS on-rails de sobrevivência. Elimine os hostis, preserve os civis e use cobertura para evitar disparos.</p><div class="mode-title">ESCOLHA O MODO DE JOGO</div><div class="mode-buttons"><button id="start">MOUSE / TECLADO</button><button id="vr" class="vr">MODO VR</button></div><div class="setting"><div class="setting-line"><label for="sensitivity">SENSIBILIDADE DO MOUSE</label><strong id="sensitivityValue">0,12</strong></div><input id="sensitivity" type="range" min="0.03" max="0.35" step="0.01" value="0.12"></div>
