@@ -113,21 +113,44 @@ test('boss defeat unlocks first-clear relic, first-boss selection and achievemen
   await expect(page.locator('#bossFirstChoice')).toBeDisabled();
   await page.getByRole('button', { name: /ACHIEVEMENTS/ }).click();
   await expect(page.locator('#achievementPanel')).toBeVisible();
-  await expect(page.locator('.achievement-entry')).toHaveCount(9);
+  await expect(page.locator('.achievement-entry')).toHaveCount(10);
   await page.locator('#closeAchievements').click();
 
   await page.evaluate(() => {
-    const api = (window as Window & { __DEADZONE_TEST__?: { completeBossForTest: (kind:'cerberus'|'titan') => void } }).__DEADZONE_TEST__;
+    const api = (window as Window & { __DEADZONE_TEST__?: { completeBossForTest: (kind:'cerberus'|'titan'|'hydra') => void } }).__DEADZONE_TEST__;
     if (!api) throw new Error('Boss progression test hook unavailable');
     api.completeBossForTest('titan');
   });
   await expect(page.locator('#bossFirstChoice')).toBeEnabled();
   await expect(page.locator('#bossFirstChoice')).toHaveValue('titan');
-  await expect(page.locator('#bossRelicStatus')).toContainText('REATOR DE EMERGÊNCIA');
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('deadzoneBossProgress') || '{}').abilities)).toContain('titan_reactor');
+  await expect(page.locator('#bossRelicStatus')).toContainText('MUNIÇÃO INCENDIÁRIA');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('deadzoneBossProgress') || '{}').ammoUnlocked)).toContain('fire');
   await page.getByRole('button', { name: /ACHIEVEMENTS/ }).click();
   await expect(page.locator('.achievement-entry.unlocked')).toContainText('QUEDA DO COLOSSO');
   await page.reload();
   await expect(page.locator('#bossFirstChoice')).toHaveValue('titan');
-  await expect(page.locator('#bossRelicStatus')).toContainText('REATOR DE EMERGÊNCIA');
+  await expect(page.locator('#bossRelicStatus')).toContainText('MUNIÇÃO INCENDIÁRIA');
+});
+
+
+test('Hydra boss has five independent heads and an elemental fire weakness', async ({ page }) => {
+  await page.goto('/PROJECT-DEADZONE/');
+  await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
+  await page.evaluate(() => {
+    const api = (window as Window & { __DEADZONE_TEST__?: { forceBossEncounter: (kind:'hydra') => void } }).__DEADZONE_TEST__;
+    if (!api) throw new Error('Boss test hook unavailable');
+    api.forceBossEncounter('hydra');
+  });
+  await expect(page.locator('#bossBriefingTitle')).toContainText('HYDRA');
+  await expect(page.locator('.boss-dossier-note')).toContainText('FRAQUEZA ELEMENTAL: FOGO');
+  await page.getByRole('button', { name: 'ACEITAR MISSÃO // INICIAR COMBATE' }).click();
+  await expect(page.locator('#bossHudName')).toContainText('HYDRA');
+  await expect(page.locator('#bossHealthText')).toHaveText('10 / 10');
+  await page.evaluate(() => {
+    const api = (window as Window & { __DEADZONE_TEST__?: { damageHydraHead: (index:number) => void } }).__DEADZONE_TEST__;
+    if (!api) throw new Error('Hydra damage test hook unavailable');
+    api.damageHydraHead(0);
+    api.damageHydraHead(0);
+  });
+  await expect(page.locator('#bossArmorStatus')).toContainText('4 / 5');
 });
