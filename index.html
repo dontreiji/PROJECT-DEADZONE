@@ -84,6 +84,18 @@
     .deployment-kicker{font-size:10px;letter-spacing:4px;color:#78d9ec;font-weight:900}.deployment-title{display:block;margin:7px 0;font-size:clamp(24px,4vw,38px);letter-spacing:5px;font-weight:1000;text-shadow:0 0 14px #36c8e8}.deployment-subtitle{font-size:11px;letter-spacing:2px;color:#c2d7df}.deployment-track{height:4px;margin-top:15px;background:#243944;overflow:hidden}.deployment-track i{display:block;width:0;height:100%;background:#71eaff;box-shadow:0 0 12px #55dfff;transition:width .08s linear}
 
 .boss-relic-status{font-size:9px;letter-spacing:1px;color:#e7c875;margin:7px 0;line-height:1.5}.boss-reward{padding:10px;background:#2a2414;border:1px solid #b99543;color:#f3d987;font-weight:900;letter-spacing:1px}
+
+    .account-panel{margin:12px 0;padding:12px;background:#08151fe8;border:1px solid #315b68;text-align:left}
+    .account-heading{font-size:10px;font-weight:900;letter-spacing:2px;color:#8fe8f2;margin-bottom:6px}
+    .account-status{font-size:10px;color:#a9c1c9;line-height:1.4;margin:5px 0 8px}
+    .account-panel input{width:100%;margin:4px 0;padding:9px;background:#101e29;color:#e9faff;border:1px solid #426978;min-width:0}
+    .account-actions{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+    .account-actions button{flex:1;min-width:100px}
+    .leaderboard-card{max-height:82vh;overflow:auto}
+    .leaderboard-list{display:grid;gap:6px;margin:12px 0;text-align:left}
+    .leaderboard-row{display:grid;grid-template-columns:30px 1fr auto;gap:8px;padding:9px;background:#101c26;border:1px solid #314653;font-size:11px}
+    .leaderboard-row strong{color:#e8cb79}
+    .leaderboard-row small{color:#9db5bf}
     .menu-progression{margin:12px 0;padding:12px;background:#07131de8;border:1px solid #3d7180;text-align:left}
     .menu-progression label{display:block;color:#8fe8f2;font-size:10px;font-weight:900;letter-spacing:2px;margin-bottom:6px}
     .menu-progression select{width:100%;padding:9px;background:#101e29;color:#e9faff;border:1px solid #5a9ba8;font-weight:800}
@@ -203,12 +215,22 @@
       <div class="modal-actions"><button id="runAgainButton">NOVA CORRIDA</button><button id="runShopButton">ARSENAL / LOJA</button><button id="runMenuButton" class="secondary">VOLTAR AO MENU</button></div>
     </section>
   </div>
+  <div id="leaderboardPanel" class="modal-overlay"><section class="modal-card leaderboard-card"><div class="modal-kicker">PROJECT: DEADZONE // GLOBAL</div><h2>RANKING ONLINE</h2><div id="leaderboardList" class="leaderboard-list"></div><button id="closeLeaderboard" class="secondary">FECHAR</button></section></div>
   <div id="achievementPanel" class="modal-overlay"><section class="modal-card achievements-card"><div class="modal-kicker">PROJECT: DEADZONE // RECORDS</div><h2>ACHIEVEMENTS</h2><div id="achievementList" class="achievement-list"></div><button id="closeAchievements" class="secondary">FECHAR</button></section></div>
   <div id="stagePanel" class="modal-overlay">
     <section class="modal-card stage-clear"><div class="modal-kicker">AMEAÇA NEUTRALIZADA // OPERAÇÃO CONTINUA</div><h2>ESTÁGIO CONCLUÍDO</h2><p id="stageClearSummary">CHEFÃO NEUTRALIZADO. UMA NOVA ÁREA E UMA NOVA CORRIDA AGUARDAM.</p><p id="stageClearReward" class="boss-reward"></p><div class="modal-actions"><button id="nextStageButton">INICIAR PRÓXIMO ESTÁGIO</button><button id="stageMenuButton" class="secondary">VOLTAR AO MENU / ESCOLHER CHEFÃO</button></div></section>
   </div>
   <div id="intro"><div id="panel"><div class="sub">PLAYCANVAS • BROWSER PROTOTYPE</div><h1>PROJECT:<br><span>DEADZONE</span></h1><p>Um FPS on-rails de sobrevivência. Elimine os hostis, preserve os civis e use cobertura para evitar disparos.</p><div class="mode-title">ESCOLHA O MODO DE JOGO</div>
 <div class="menu-progression"><label for="bossFirstChoice">PRIMEIRO CHEFÃO DA CAMPANHA</label><select id="bossFirstChoice" aria-label="Escolher primeiro chefão"><option value="cerberus">DERROTE UM CHEFÃO PARA DESBLOQUEAR A ESCOLHA</option></select><button id="confirmBossChoice" type="button" class="secondary">CONFIRMAR PRIMEIRO CHEFÃO</button><p>Chefões derrotados liberam revanche, relíquias e achievements.</p><div id="bossRelicStatus" class="boss-relic-status">RELÍQUIAS: NENHUMA</div><button id="achievementButton" type="button" class="secondary">ACHIEVEMENTS 0/9</button></div>
+<div id="accountPanel" class="account-panel">
+  <div class="account-heading">CONTA DEADZONE // CLOUD SAVE</div>
+  <div id="accountStatus" class="account-status" aria-live="polite">MODO LOCAL — configure a conexão online para ativar contas.</div>
+  <input id="accountNickname" type="text" maxlength="20" placeholder="Nickname público (até 20 caracteres)" autocomplete="nickname">
+  <input id="accountEmail" type="email" placeholder="E-mail" autocomplete="email">
+  <input id="accountPassword" type="password" minlength="8" placeholder="Senha (mínimo 8 caracteres)" autocomplete="current-password">
+  <div class="account-actions"><button id="accountSignIn" type="button">ENTRAR</button><button id="accountSignUp" type="button" class="secondary">CRIAR CONTA</button><button id="accountSignOut" type="button" class="secondary" hidden>SAIR</button></div>
+  <button id="leaderboardButton" type="button" class="secondary" disabled>RANKING ONLINE</button>
+</div>
 <button id="menuShopButton" type="button">ARSENAL / LOJA</button><div class="mode-buttons"><button id="start">MOUSE / TECLADO</button><button id="vr" class="vr">MODO VR</button></div><div class="setting"><div class="setting-line"><label for="sensitivity">SENSIBILIDADE DO MOUSE</label><strong id="sensitivityValue">0,12</strong></div><input id="sensitivity" type="range" min="0.03" max="0.35" step="0.01" value="0.12"></div>
 <div class="setting"><label for="reloadMode">COMPORTAMENTO DA RECARGA</label><select id="reloadMode"><option value="manual">Manual — tecla R / botão</option><option value="auto">Automática ao entrar em cobertura</option></select></div>
 <div class="setting"><label for="coverMode">CONTROLE DE COBERTURA</label><select id="coverMode"><option value="toggle">Alternar — toque para entrar/sair</option><option value="hold">Segurar — mantenha pressionado para sair</option></select></div><p class="hint">Desktop: mouse para mirar e atirar · Espaço: cobertura · R: recarregar · proteja o médico até o fim do segmento</p><p id="vrNotice" class="hint" aria-live="polite">O modo VR está em desenvolvimento e ainda não pode ser iniciado.</p></div></div>
