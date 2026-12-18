@@ -1462,9 +1462,8 @@ acceptBossBriefing.addEventListener('click', () => {
   canvas.requestPointerLock?.();
 });
 vrButton.addEventListener('click', () => { vrNotice.textContent = 'VR selecionado: suporte WebXR e controles ainda estão em desenvolvimento. Por enquanto, inicie pelo modo Mouse / Teclado.'; });
-runMenuButton.addEventListener('click',()=>{runEndPanel.style.display='none';intro.style.display='grid';});
- runAgainButton.addEventListener('click',()=>{runEndPanel.style.display='none';stagePanel.style.display='none';startButton.click();});
-runAgainButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
+runMenuButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
+ runAgainButton.addEventListener('click',()=>{sessionStorage.removeItem('deadzoneAutoNextStage');window.location.reload();});
 runShopButton.addEventListener('click',()=>{runEndPanel.style.display='none';openShop();});
 nextStageButton.addEventListener('click',beginNextStage);
 startButton.addEventListener('click', () => { runEndPanel.style.display='none';stagePanel.style.display='none';applyRandomEnvironment();runFinished=false;runBuffs.clear();reloadSpeedMultiplier=1;scoreMultiplier=1;bossDamage=1;bonusRunGold=0;sniperAmmo=0;shotgunAmmo=0;setRunWeapon('pistol');void startProceduralMusic(); active = true; if (coverMode === 'hold') { inCover = true; camera.setPosition(coverLane * 1.42, 1.08, camera.getPosition().z); updateHud(); } const now = performance.now() / 1000; targets.filter(t => t.group === 0 && !t.civilian).forEach(t => t.spawnTime = now); intro.style.display = 'none'; canvas.focus(); canvas.requestPointerLock?.(); });
@@ -1630,9 +1629,6 @@ app.on('update', (dt: number) => {
       target.joints[7].setLocalEulerAngles(38+panic*48,0,0);
       if(runX>5.8){target.entity.setLocalScale(1,1,1);target.civilianExited=true;target.entity.enabled=false;message.textContent='MÉDICO ATRAVESSOU A ÁREA — PROTEJA-O ATÉ O FIM DO SEGMENTO';}
     }
-    if(target.alive&&target.entity.enabled&&target.archetype==='swarm'&&!target.spawning&&active&&!railMoving&&!waitingForRoute){
-      const p=target.entity.getPosition();const t=performance.now()/1000;target.entity.setPosition(p.x+Math.sin(t*10+p.z)*dt*.22,Math.max(0,p.y)+Math.sin(t*12+p.x)*dt*.12,p.z);target.entity.setEulerAngles(0,Math.sin(t*7+p.x)*18,Math.sin(t*9+p.z)*9);
-    }
     if (target.alive && target.entity.enabled && !target.civilian && !target.spawning && active && !railMoving && !waitingForRoute) {
       const ai = aiStates.get(target);
       if (ai) {
@@ -1646,11 +1642,11 @@ app.on('update', (dt: number) => {
           target.torso.setLocalEulerAngles(18 + Math.sin(ai.timer * 11) * 5, 0, 0);
           target.headJoint.setLocalEulerAngles(-8 + Math.sin(ai.timer * 13) * 7, 0, 0);
           if (ai.phase === 'advance') {
-            target.entity.setPosition(pos.x + Math.sin(ai.timer * 2.4 + pos.z) * dt * 0.12, 0,
+            target.entity.setPosition(pos.x + (Math.sin(ai.timer * 2.4 + pos.z) * 0.12 + crawl) * dt, 0,
               pos.z + Math.min(dt * 0.78, Math.max(0, distance - 3.65)));
             target.joints[2].setLocalEulerAngles(-28 + Math.sin(ai.timer * 10) * 18, 0, 0);
             target.joints[6].setLocalEulerAngles(28 - Math.sin(ai.timer * 10) * 18, 0, 0);
-            if (distance <= 4.2) {
+            if (distance <= 4.2 && ai.timer >= ai.attackCooldown) {
               ai.phase = 'lock'; ai.timer = 0;
               showLockWarning(target);
               const warning = lockWarnings.get(target);
@@ -1701,7 +1697,7 @@ app.on('update', (dt: number) => {
             const p = Math.min(1, ai.timer / 0.68);
             target.entity.setPosition(new pc.Vec3().lerp(ai.origin, ai.destination, p));
             target.entity.setEulerAngles(0, 0, 0);
-            if (p >= 1) { ai.phase = 'advance'; ai.timer = 0; }
+            if (p >= 1) { ai.phase = 'advance'; ai.timer = 0; ai.attackCooldown = 1.5 + Math.random() * 1.3; }
           }
         } else if (ai.phase === 'advance') {
           const goal = new pc.Vec3(pc.math.clamp(pos.x * 0.45, -2.4, 2.4), 0, pos.z + 0.75);
