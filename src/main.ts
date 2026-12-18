@@ -1,4 +1,5 @@
 import * as pc from 'playcanvas';
+import { clampFrameDelta, countRemainingThreats, calculateRunGold, nextStageNumber } from './gameRules';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game')!;
 const stats = document.querySelector<HTMLDivElement>('#stats')!;
@@ -1077,12 +1078,12 @@ function showStageClear(){
  runEndPanel.style.display='none';stagePanel.style.display='grid';
 }
 function beginNextStage(){
- const stage=Number(localStorage.getItem('deadzoneStage')||'1')+1;
+ const stage=nextStageNumber(Number(localStorage.getItem('deadzoneStage')||'1'));
  localStorage.setItem('deadzoneStage',String(stage));
  sessionStorage.setItem('deadzoneAutoNextStage','1');
  window.location.reload();
 }
-function awardRunGold(){if(runFinished)return;runFinished=true;const earned=Math.max(25,Math.floor(score/35)+bonusRunGold);walletGold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;}
+function awardRunGold(){if(runFinished)return;runFinished=true;const earned=calculateRunGold(score,bonusRunGold);walletGold+=earned;persistWallet();updateCosmeticHud();updateHud();message.textContent+=` · +${earned} GOLD NA CONTA`;}
 let buffFocusIndex=0;
 function selectBuffFocus(index:number){
  const buttons=Array.from(buffChoices.querySelectorAll<HTMLButtonElement>('button'));
@@ -1116,7 +1117,7 @@ function showBuffSelection(segment:number,after:()=>void){
 }
 function updateHud() {
   renderAmmoRack();
-  const remaining=targets.filter(t=>t.alive&&!t.civilian&&(t.group===currentGroup)&&(currentGroup!==1||t.routeAffinity==='both'||t.routeAffinity===selectedRoute)).length;
+  const remaining=countRemainingThreats(targets,currentGroup,selectedRoute);
   const shownAmmo=equippedRunWeapon==='sniper'?sniperAmmo:equippedRunWeapon==='shotgun'?shotgunAmmo:ammo;const shownWeapon=equippedRunWeapon==='sniper'?'SNIPER':equippedRunWeapon==='shotgun'?'SHOTGUN':'PISTOLA';
    stats.innerHTML = 'VIDAS: '+lives+'<br>AMEAÇAS: '+remaining+'<br>PONTUAÇÃO: '+score+'<br>SUPRIMENTOS: '+coins+'<br>'+shownWeapon+': '+shownAmmo+(equippedRunWeapon==='pistol'?' / ∞':'');
   updateCosmeticHud();
@@ -1477,7 +1478,7 @@ if(sessionStorage.getItem('deadzoneAutoNextStage')==='1'){
 // Articulated death animation: connected limbs swing and settle in a stylized ragdoll fall.
 app.on('update', (dt: number) => {
   // Avoid large physics/animation jumps after a tab is suspended or a frame stalls.
-  dt = Math.min(dt, 0.05);
+  dt = clampFrameDelta(dt);
   updateProceduralMusic(dt);
   animateFirstPersonRig(dt);
   for(const j of hiddenJewels){if(j.collected)continue;j.phase+=dt;const visible=Math.sin(j.phase*2.2)>-.25;j.entity.enabled=visible;j.glow.enabled=visible;j.entity.setEulerAngles(0,j.phase*85,0);}
