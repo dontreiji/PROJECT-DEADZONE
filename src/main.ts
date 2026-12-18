@@ -57,6 +57,16 @@ function material(color: pc.Color, metalness = 0, gloss = 0.35) {
 }
 const concrete = material(new pc.Color(0.22, 0.26, 0.28));
 const wallMat = material(new pc.Color(0.12, 0.17, 0.2));
+
+function createFabricTexture(){
+ const canvas=document.createElement('canvas');canvas.width=128;canvas.height=128;
+ const ctx=canvas.getContext('2d')!;ctx.fillStyle='#e4e4e4';ctx.fillRect(0,0,128,128);
+ for(let i=0;i<128;i+=4){ctx.strokeStyle=i%8?'rgba(80,80,80,.07)':'rgba(255,255,255,.18)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,128);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(128,i);ctx.stroke();}
+ for(let i=0;i<90;i++){ctx.fillStyle=i%2?'rgba(40,40,40,.06)':'rgba(255,255,255,.12)';ctx.fillRect(Math.random()*128,Math.random()*128,2,2);}
+ const texture=new pc.Texture(app.graphicsDevice,{width:128,height:128,format:pc.PIXELFORMAT_R8_G8_B8_A8});
+ texture.setSource(canvas);return texture;
+}
+
 const red = material(new pc.Color(0.72, 0.12, 0.1), 0.15);
 const gold = material(new pc.Color(0.9, 0.52, 0.12), 0.25);
 const green = material(new pc.Color(0.12, 0.48, 0.25));
@@ -70,6 +80,8 @@ const medicRed = material(new pc.Color(0.82, 0.08, 0.07), 0.05, 0.5);
 const propWood = material(new pc.Color(0.34, 0.25, 0.16), 0.05, 0.25);
 const propMetal = material(new pc.Color(0.25, 0.34, 0.37), 0.55, 0.65);
 const propAccent = material(new pc.Color(0.82, 0.55, 0.16), 0.25, 0.5);
+const fabricMap=createFabricTexture();
+for(const cloth of [red,green,civilianCloth,civilianPants,medicWhite]){cloth.diffuseMap=fabricMap;cloth.diffuseMapTiling.set(2,2);cloth.update();}
 
 type DestructibleProp = { entity: pc.Entity; health: number; position: pc.Vec3; };
 const destructibleProps: DestructibleProp[] = [];
@@ -1336,6 +1348,9 @@ app.on('update', (dt: number) => {
       const t=performance.now()/1000,wave=Math.sin(t*3.2)*8;
       target.rightShoulder.setLocalEulerAngles(-18+wave,0,-12+Math.sin(t*1.8)*4);
       target.rightElbow.setLocalEulerAngles(-32+Math.sin(t*3.2+.8)*5,0,0);
+      target.joints[0].setLocalEulerAngles(-36+Math.sin(t*2.1)*5,0,13+Math.sin(t*1.6)*3);
+      target.joints[1].setLocalEulerAngles(-48+Math.sin(t*2.1+.4)*4,0,0);
+      target.entity.setEulerAngles(0,Math.sin(t*.6)*3,Math.sin(t*1.2)*1.5);
       target.headJoint.setLocalEulerAngles(Math.sin(t*1.3)*3,Math.sin(t*.8)*8,0);
     }
     if(target.alive&&target.entity.enabled&&target.archetype==='swarm'&&!target.spawning&&active&&!railMoving&&!waitingForRoute){
@@ -1453,7 +1468,9 @@ app.on('update', (dt: number) => {
       const segment = i % 4;
       const zPose = segment === 0 ? side * 24 : segment === 2 ? side * 12 : side * (segment === 1 ? -9 : 5);
       const zError = zPose - current.z;
-      joint.setLocalEulerAngles(nextX, current.y * Math.max(0, 1 - dt * 4), current.z + zError * Math.min(1, dt * 5));
+      const yPose=Math.sin(i*1.9+target.deathTime*5)*18*Math.exp(-target.deathTime*1.8);
+      const nextY=current.y+(yPose-current.y)*Math.min(1,dt*4.5);
+      joint.setLocalEulerAngles(nextX,nextY,current.z+zError*Math.min(1,dt*5));
     });
   }
 });
