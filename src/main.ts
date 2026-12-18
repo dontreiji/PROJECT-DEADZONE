@@ -343,10 +343,13 @@ function shoot() {
     message.textContent = 'ATIRE NA PLACA VERDE (ROTA CURTA) OU DOURADA (ROTA LONGA)';
     return;
   }
+  let nearestShotDistance = playerShotEnd.clone().sub(playerShotStart).length();
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
     const candidate = target.torso.getPosition().clone().sub(playerShotStart);
-    if (candidate.normalize().dot(direction) > 0.965 && candidate.length() < playerShotEnd.clone().sub(playerShotStart).length()) {
+    const distance = candidate.length();
+    if (candidate.normalize().dot(direction) > 0.965 && distance < nearestShotDistance) {
+      nearestShotDistance = distance;
       playerShotEnd = target.torso.getPosition().clone();
     }
   }
