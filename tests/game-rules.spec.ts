@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   calculateRunGold,
+  applyBossDamage,
+  isThreatStalled,
   clampFrameDelta,
   countRemainingThreats,
   nextStageNumber,
@@ -49,5 +51,29 @@ describe('run lifecycle rules', () => {
     expect(nextStageNumber(1)).toBe(2);
     expect(nextStageNumber(0)).toBe(2);
     expect(nextStageNumber(Number.NaN)).toBe(2);
+  });
+});
+
+describe('TITAN-01 boss rules', () => {
+  it('accepts damage only while the core is vulnerable', () => {
+    expect(applyBossDamage(14, 1, 'idle')).toBe(14);
+    expect(applyBossDamage(14, 1, 'windup')).toBe(14);
+    expect(applyBossDamage(14, 1, 'charge')).toBe(14);
+    expect(applyBossDamage(14, 1, 'recovery')).toBe(14);
+    expect(applyBossDamage(14, 1, 'vulnerable')).toBe(13);
+  });
+
+  it('clamps boss health at zero and rejects invalid damage', () => {
+    expect(applyBossDamage(1, 4, 'vulnerable')).toBe(0);
+    expect(applyBossDamage(8, -2, 'vulnerable')).toBe(8);
+    expect(applyBossDamage(8, Number.NaN, 'vulnerable')).toBe(8);
+  });
+});
+
+describe('enemy progress watchdog', () => {
+  it('recovers only after the stationary timeout', () => {
+    expect(isThreatStalled(6.99)).toBe(false);
+    expect(isThreatStalled(7)).toBe(true);
+    expect(isThreatStalled(Number.NaN)).toBe(false);
   });
 });
