@@ -95,27 +95,54 @@ export function damageBossForm(
 }
 
 
-export type BossId = 'cerberus' | 'titan';
+export type BossId = 'cerberus' | 'titan' | 'hydra';
+export type ElementAmmo = 'emp' | 'fire' | 'ice';
 export interface BossProgress {
   defeated: BossId[];
   abilities: string[];
+  ammoUnlocked: ElementAmmo[];
 }
 
 /** Normalize saved boss progression so malformed local storage cannot unlock unknown bosses. */
 export function normalizeBossProgress(value: unknown): BossProgress {
   const raw = value && typeof value === 'object' ? value as Record<string, unknown> : {};
-  const defeated = Array.isArray(raw.defeated) ? raw.defeated.filter((id): id is BossId => id === 'cerberus' || id === 'titan') : [];
-  const abilities = Array.isArray(raw.abilities) ? raw.abilities.filter((id): id is string => id === 'cerberus_hunt' || id === 'titan_reactor') : [];
-  return { defeated: [...new Set(defeated)], abilities: [...new Set(abilities)] };
+  const validBosses: BossId[] = ['cerberus','titan','hydra'];
+  const defeated = Array.isArray(raw.defeated) ? raw.defeated.filter((id): id is BossId => validBosses.includes(id as BossId)) : [];
+  const abilities = Array.isArray(raw.abilities) ? raw.abilities.filter((id): id is string => ['cerberus_hunt','titan_reactor'].includes(String(id))) : [];
+  const validAmmo: ElementAmmo[] = ['emp','fire','ice'];
+  const ammoUnlocked = Array.isArray(raw.ammoUnlocked) ? raw.ammoUnlocked.filter((id): id is ElementAmmo => validAmmo.includes(id as ElementAmmo)) : [];
+  return { defeated: [...new Set(defeated)], abilities: [...new Set(abilities)], ammoUnlocked: [...new Set(ammoUnlocked)] };
 }
 
-/** The selected boss starts the odd stages; the other boss follows on even stages. */
+/** Bosses rotate in a three-boss campaign loop, anchored to the player's chosen first boss. */
 export function bossForStage(stage: number, firstBoss: BossId, unlocked: readonly BossId[], firstBossStage = 1): BossId {
-  const fallback: BossId = unlocked.includes(firstBoss) ? firstBoss : 'cerberus';
-  const other: BossId = fallback === 'cerberus' ? 'titan' : 'cerberus';
+  const order: BossId[] = ['cerberus','titan','hydra'];
+  const selected = unlocked.includes(firstBoss) ? firstBoss : 'cerberus';
   const normalizedStage = Number.isFinite(stage) ? Math.max(1, Math.floor(stage)) : 1;
   const anchorStage = Number.isFinite(firstBossStage) ? Math.max(1, Math.floor(firstBossStage)) : 1;
-  return (normalizedStage - anchorStage) % 2 === 0 ? fallback : other;
+  const offset = ((normalizedStage - anchorStage) % order.length + order.length) % order.length;
+  return order[(order.indexOf(selected) + offset) % order.length];
+}
+
+export function weaknessForBoss(boss: BossId): ElementAmmo {
+  return boss === 'cerberus' ? 'ice' : boss === 'titan' ? 'emp' : 'fire';
+}
+
+export function ammoRewardForBoss(boss: BossId): ElementAmmo {
+  return boss === 'cerberus' ? 'emp' : boss === 'titan' ? 'fire' : 'ice';
+}
+
+export function elementalDamageMultiplier(boss: BossId, ammo: ElementAmmo): number {
+  return weaknessForBoss(boss) === ammo ? 2.25 : 1;
+}
+
+/** Score curve: headshots reward precision, while reflex/aim bonuses are capped. */
+export function calculateKillScore(base: number, headshot: boolean, reflex: number, precision: number, multiplier = 1): number {
+  const safeBase = Number.isFinite(base) ? Math.max(0, base) : 0;
+  const safeReflex = Number.isFinite(reflex) ? Math.min(200, Math.max(0, reflex)) : 0;
+  const safePrecision = Number.isFinite(precision) ? Math.min(150, Math.max(0, precision)) : 0;
+  const safeMultiplier = Number.isFinite(multiplier) ? Math.min(5, Math.max(0, multiplier)) : 1;
+  return Math.round(((headshot ? safeBase * 2.5 : safeBase) + safeReflex + safePrecision) * safeMultiplier);
 }
 
 export interface AchievementState { unlocked: string[]; }
