@@ -107,6 +107,40 @@ function box(name: string, position: pc.Vec3, scale: pc.Vec3, mat: pc.StandardMa
   e.addComponent('render', { type: 'box', material: mat });
   e.setPosition(position); e.setLocalScale(scale); app.root.addChild(e); return e;
 }
+const biomeNames=['FÁBRICA','MANSÃO','NAVE ESPACIAL','DESERTO','CENTRO URBANO','SHOPPING','BALADA'];
+let biomeRoot:pc.Entity|null=null;
+const branchWorlds:{side:number;entities:pc.Entity[]}[]=[];
+function applyRandomEnvironment(){
+ if(biomeRoot)biomeRoot.destroy();biomeRoot=new pc.Entity('Procedural environment dressing');app.root.addChild(biomeRoot);
+ const idx=Math.floor(Math.random()*biomeNames.length),name=biomeNames[idx];
+ const palette=[
+  [wallMat,propMetal,gold],
+  [material(new pc.Color(.28,.22,.18)),material(new pc.Color(.56,.42,.27)),gold],
+  [material(new pc.Color(.08,.18,.24),.6),material(new pc.Color(.12,.65,.78),.35),material(new pc.Color(.08,.85,1),.7)],
+  [material(new pc.Color(.58,.36,.18)),material(new pc.Color(.78,.55,.28)),material(new pc.Color(.95,.52,.12))],
+  [material(new pc.Color(.18,.22,.26)),material(new pc.Color(.34,.38,.4)),material(new pc.Color(.95,.72,.25))],
+  [material(new pc.Color(.28,.3,.34)),material(new pc.Color(.55,.58,.62)),material(new pc.Color(.2,.72,.85))],
+  [material(new pc.Color(.08,.07,.18)),material(new pc.Color(.26,.08,.32)),material(new pc.Color(.1,.9,.95),.4,.9)]
+ ][idx];
+ const [base,detail,glow]=palette;
+ const add=(label:string,x:number,y:number,z:number,sx:number,sy:number,sz:number,mat:pc.StandardMaterial,type:'box'|'cylinder'|'sphere'='box')=>{
+  const e=new pc.Entity(label);e.addComponent('render',{type,material:mat});e.setPosition(x,y,z);e.setLocalScale(sx,sy,sz);biomeRoot!.addChild(e);return e;
+ };
+ if(idx===0){for(const z of [-5,-10,-15,-20]){add('Factory tank',4.8,1.4,z,.8,1.4,.9,base,'cylinder');add('Factory pipe',-4.9,2.7,z,.18,.18,4,detail,'cylinder');add('Hazard beacon',0,3.15,z,.65,.08,.08,glow);}}
+ if(idx===1){for(const x of [-4.8,4.8])for(const z of [-5,-11,-17]){add('Mansion marble column',x,1.6,z,.48,3.2,.48,detail,'cylinder');add('Mansion capital',x,3.25,z,.78,.22,.78,glow);}add('Mansion grand doorway',0,1.8,-20,3.8,3.6,.38,base);add('Chandelier',0,3.35,-9,1.2,.25,1.2,glow,'sphere');}
+ if(idx===2){for(const z of [-4,-9,-14,-19]){add('Spaceship bulkhead rib',-5.25,1.8,z,.22,3.6,.5,detail);add('Spaceship bulkhead rib',5.25,1.8,z,.22,3.6,.5,detail);add('Cyan reactor strip',0,3.35,z,4.8,.06,.07,glow);}add('Holographic console',-3.8,1.1,-12,1.1,1.8,.5,base);add('Reactor core',3.8,2,-17,.9,2,.9,glow,'cylinder');}
+ if(idx===3){for(let i=0;i<10;i++){const x=(Math.random()-.5)*10,z=-3-Math.random()*18;add('Desert sandstone boulder',x,.35,z,.6+Math.random(),.6+Math.random(),.6+Math.random(),i%2?detail:base,'sphere');}add('Desert sun disc',0,3.7,-22,2.6,2.6,.3,glow,'sphere');}
+ if(idx===4){for(const x of [-5,5])for(const z of [-5,-11,-17]){add('Urban building facade',x,2,z,1.8,4,3.2,base);add('Urban lit windows',x+(x<0?1:-1),2.4,z+.12,.08,1.7,2.3,glow);}add('Street light pole',-3.9,2,-8,.12,4,.12,detail);add('Parked vehicle',3.5,.55,-14,2.2,.9,3.4,detail);}
+ if(idx===5){for(const x of [-5,5])for(const z of [-6,-12,-18]){add('Mall storefront',x,1.5,z,1.2,2.8,3.4,base);add('Store illuminated sign',x,2.8,z+1.75,1.35,.24,.08,glow);}add('Mall kiosk',0,.75,-12,1.5,1.5,1.1,detail);add('Escalator side rail',-2.8,.65,-17,1.2,.18,4,glow);}
+ if(idx===6){add('Club DJ stage',0,.45,-19,4.5,.9,1.2,base);add('Club subwoofer left',-4,1.2,-18,1.2,2.4,.8,detail);add('Club subwoofer right',4,1.2,-18,1.2,2.4,.8,detail);for(const z of [-5,-9,-13,-17]){add('Neon magenta beam',-4.8,3,z,.08,.08,3,glow);add('Neon cyan beam',4.8,3,z,.08,.08,3,detail);}add('Disco sphere',0,3.4,-8,.8,.8,.8,glow,'sphere');}
+ app.scene.ambientLight=idx===3?new pc.Color(.62,.48,.32):idx===6?new pc.Color(.18,.2,.35):idx===2?new pc.Color(.28,.42,.5):new pc.Color(.42,.46,.5);
+ camera.camera!.clearColor=idx===3?new pc.Color(.42,.27,.16):idx===6?new pc.Color(.025,.018,.08):idx===2?new pc.Color(.015,.065,.1):new pc.Color(.035,.055,.07);
+ message.textContent='NOVA OPERAÇÃO: '+name;
+}
+function setBranchWorld(route:'short'|'long'){
+ for(const b of branchWorlds)for(const e of b.entities)e.enabled=(route==='short'?-1:1)===b.side;
+}
+
 
 // Open industrial combat space with broken perimeter walls, machinery and a single distant gantry.
 box('Main arena floor', new pc.Vec3(0, -0.18, -5), new pc.Vec3(12, 0.35, 27), concrete);
@@ -142,6 +176,17 @@ makeDestructibleProp(-3.15, -8.8, true);
 makeDestructibleProp(3.15, -14.6);
 makeDestructibleProp(-3.15, -17.2, true);
 makeDestructibleProp(3.15, -19.5);
+// Distinct left/right route geometry; each path has its own lane and structures.
+for(const side of [-1,1]){
+ const floor=box(side<0?'Left branch path':'Right branch path',new pc.Vec3(side*3.15,-.1,-13),new pc.Vec3(4.1,.22,18),side<0?coverMat:propMetal);
+ const entities=[floor];
+ for(const z of [-6,-11,-16,-21]){
+  entities.push(box('Branch route support',new pc.Vec3(side*5.25,1.65,z),new pc.Vec3(.35,3.3,.55),wallMat));
+  entities.push(box('Branch route light strip',new pc.Vec3(side*3.15,2.8,z),new pc.Vec3(3.4,.07,.07),side<0?green:gold));
+ }
+ entities.forEach(e=>e.enabled=false);branchWorlds.push({side,entities});
+}
+
 
 type Target = {
   entity: pc.Entity; alive: boolean; elite: boolean; civilian: boolean; archetype: 'soldier'|'brute'|'scout'|'swarm'; hp:number; routeAffinity:'both'|'short'|'long';
