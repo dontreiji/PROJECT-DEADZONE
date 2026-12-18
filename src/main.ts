@@ -150,6 +150,7 @@ function toggleCover() {
   if (!active) return;
   inCover = !inCover;
   camera.setPosition(0, inCover ? 0.95 : 1.65, camera.getPosition().z);
+  if (inCover && reloadMode === 'auto' && ammo < 12) reload();
   message.textContent = inCover ? 'EM COBERTURA' : 'ELIMINE AS AMEAÇAS';
   updateHud();
 }
@@ -167,13 +168,15 @@ function chooseRoute(route: 'short' | 'long') {
   railProgress = 0;
   railFromZ = camera.getPosition().z;
   if (route === 'long') {
-    railToZ = -8.2;
+    railToZ = -6.6;
     railDuration = 7.0;
+    railCurveX = 2.0;
     longRouteRewardPending = true;
     message.textContent = 'ROTA LONGA — EXPLORAÇÃO E RECOMPENSA EXTRA';
   } else {
     railToZ = -6.6;
     railDuration = 3.8;
+    railCurveX = 0;
     longRouteRewardPending = false;
     message.textContent = 'ROTA CURTA — AVANÇO RÁPIDO';
   }
@@ -247,12 +250,15 @@ window.addEventListener('resize', () => app.resizeCanvas());
 // Articulated death animation: connected limbs swing and settle in a stylized ragdoll fall.
 app.on('update', (dt: number) => {
   if (active && railMoving) {
-    railProgress = Math.min(1, railProgress + dt / 4.2);
+    railProgress = Math.min(1, railProgress + dt / railDuration);
     const eased = railProgress * railProgress * (3 - 2 * railProgress);
     camera.setPosition(Math.sin(eased * Math.PI) * railCurveX, inCover ? 0.95 : 1.65, railFromZ + (railToZ - railFromZ) * eased);
     if (railProgress >= 1) {
       railMoving = false;
+      railCurveX = 0;
+      camera.setPosition(0, inCover ? 0.95 : 1.65, railToZ);
       currentGroup = 1;
+      if (longRouteRewardPending) { score += 500; longRouteRewardPending = false; message.textContent = 'ROTA LONGA CONCLUÍDA — BÔNUS DE EXPLORAÇÃO +500'; }
       targets.filter(t => t.group === 1).forEach(t => {
         t.entity.enabled = true;
         if (!t.civilian) t.spawnTime = performance.now() / 1000;
@@ -261,11 +267,11 @@ app.on('update', (dt: number) => {
       updateHud();
     }
   }
-  if (active && !railMoving && currentGroup === 0 && targets.filter(t => t.group === 0 && !t.civilian).every(t => !t.alive)) {
-    railMoving = true;
-    railProgress = 0;
-    railFromZ = camera.getPosition().z;
-    message.textContent = 'AVANÇANDO PARA O PRÓXIMO PONTO DE COMBATE...';
+  if (active && !railMoving && !waitingForRoute && currentGroup === 0 && targets.filter(t => t.group === 0 && !t.civilian).every(t => !t.alive)) {
+    waitingForRoute = true;
+    routePanel.style.display = 'grid';
+    message.textContent = 'ÁREA SEGURA — ESCOLHA A PRÓXIMA ROTA';
+    document.exitPointerLock?.();
   }
   if (active && !railMoving && currentGroup === 1 && targets.filter(t => t.group === 1 && !t.civilian).every(t => !t.alive)) {
     active = false;
