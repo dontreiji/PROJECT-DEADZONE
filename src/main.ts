@@ -1596,7 +1596,7 @@ app.on('update', (dt: number) => {
       const watch=threatWatchdog.get(target);
       if(!watch) threatWatchdog.set(target,{position:position.clone(),stationarySeconds:0});
       else {
-        const moved=position.distance(watch.position);
+        const moved=position.clone().sub(watch.position).length();
         if(moved>0.025){watch.position.copy(position);watch.stationarySeconds=0;}
         else watch.stationarySeconds+=dt;
         const ai=aiStates.get(target);
