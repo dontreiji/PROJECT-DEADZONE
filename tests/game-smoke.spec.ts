@@ -26,6 +26,9 @@ test('inicia uma corrida e alterna cobertura', async ({ page }) => {
   await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
 
   await expect(page.locator('#intro')).toBeHidden();
+  await expect(page.locator('#deploymentOverlay')).toBeVisible();
+  await expect(page.locator('#deploymentProgress')).toBeVisible();
+  await expect(page.locator('#deploymentOverlay')).toBeHidden({ timeout: 7000 });
   await expect(page.locator('#stats')).toContainText('VIDAS:');
 
   const cover = page.getByRole('button', { name: /ENTRAR EM COVER/ });
@@ -48,6 +51,7 @@ test('informa corretamente que WebXR ainda não está disponível', async ({ pag
 test('fecha uma corrida e permite iniciar outra sem estado residual', async ({ page }) => {
   await page.goto('/PROJECT-DEADZONE/');
   await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
+  await expect(page.locator('#deploymentOverlay')).toBeHidden({ timeout: 7000 });
   await page.evaluate(() => {
     const testApi = (window as Window & { __DEADZONE_TEST__?: { forceRunEnd: () => void } }).__DEADZONE_TEST__;
     if (!testApi) throw new Error('Test lifecycle bridge unavailable');
@@ -78,6 +82,7 @@ test('persiste as preferências de cobertura e sensibilidade', async ({ page }) 
 test('Cerberus tem briefing próprio e muda para a segunda fase ao perder uma cabeça', async ({ page }) => {
   await page.goto('/PROJECT-DEADZONE/');
   await page.getByRole('button', { name: 'MOUSE / TECLADO' }).click();
+  await expect(page.locator('#deploymentOverlay')).toBeHidden({ timeout: 7000 });
   await page.evaluate(() => {
     const api = (window as Window & { __DEADZONE_TEST__?: { forceCerberusEncounter: () => void } }).__DEADZONE_TEST__;
     if (!api) throw new Error('Cerberus test bridge unavailable');
