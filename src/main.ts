@@ -301,44 +301,6 @@ function shoot() {
     return;
   }
   let best: Target | null = null, bestZone: 'head' | 'body' | null = null, bestError = Infinity;
-  if (active && bossActive && boss.enabled) {
-    bossClock += dt;
-    bossMoveTime += dt;
-    const moveT = Math.min(1, bossMoveTime / 2.1);
-    const smooth = moveT * moveT * (3 - 2 * moveT);
-    boss.setPosition(new pc.Vec3().lerp(bossMoveFrom, bossMoveTo, smooth));
-    boss.setEulerAngles(0, Math.sin(bossClock * 2.2) * 18, Math.sin(bossClock * 3.1) * 5);
-    bossCoreGlow.setLocalScale(0.42 + Math.sin(bossClock * 8) * 0.045, 0.42 + Math.sin(bossClock * 8) * 0.045, 0.22);
-    if (moveT >= 1) {
-      bossMoveFrom = bossMoveTo.clone();
-      const nextX = bossMoveTo.x > 0 ? -2.35 : 2.35;
-      bossMoveTo = new pc.Vec3(nextX, 0, -14.5 - Math.random() * 1.8);
-      bossMoveTime = 0;
-    }
-    bossAttackClock -= dt;
-    if (bossAttackClock <= 0) {
-      bossAttackPhase++;
-      if (bossAttackPhase % 2 === 1) {
-        bossArmor.diffuse = new pc.Color(0.85, 0.28, 0.08); bossArmor.update();
-        message.textContent = 'TITAN-01 ESTÁ MIRANDO — ENTRE EM COVER!';
-        bossAttackClock = 1.15;
-      } else {
-        bossArmor.diffuse = new pc.Color(0.18, 0.23, 0.27); bossArmor.update();
-        if (!inCover) {
-          lives--;
-          message.textContent = 'TITAN-01 ATACOU! VOCÊ FOI ATINGIDO!';
-          if (lives <= 0) {
-            lives = 0; active = false; document.exitPointerLock?.();
-            message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score;
-          }
-          updateHud();
-        } else {
-          message.textContent = 'ATAQUE BLOQUEADO PELO COVER!';
-        }
-        bossAttackClock = 2.4;
-      }
-    }
-  }
   for (const target of targets) {
     if (!target.alive || !target.entity.enabled || target.civilian) continue;
     const headPos = target.head.getPosition();
@@ -424,6 +386,44 @@ window.addEventListener('resize', () => app.resizeCanvas());
 
 // Articulated death animation: connected limbs swing and settle in a stylized ragdoll fall.
 app.on('update', (dt: number) => {
+  if (active && bossActive && boss.enabled) {
+    bossClock += dt;
+    bossMoveTime += dt;
+    const moveT = Math.min(1, bossMoveTime / 2.1);
+    const smooth = moveT * moveT * (3 - 2 * moveT);
+    boss.setPosition(new pc.Vec3().lerp(bossMoveFrom, bossMoveTo, smooth));
+    boss.setEulerAngles(0, Math.sin(bossClock * 2.2) * 18, Math.sin(bossClock * 3.1) * 5);
+    bossCoreGlow.setLocalScale(0.42 + Math.sin(bossClock * 8) * 0.045, 0.42 + Math.sin(bossClock * 8) * 0.045, 0.22);
+    if (moveT >= 1) {
+      bossMoveFrom = bossMoveTo.clone();
+      const nextX = bossMoveTo.x > 0 ? -2.35 : 2.35;
+      bossMoveTo = new pc.Vec3(nextX, 0, -14.5 - Math.random() * 1.8);
+      bossMoveTime = 0;
+    }
+    bossAttackClock -= dt;
+    if (bossAttackClock <= 0) {
+      bossAttackPhase++;
+      if (bossAttackPhase % 2 === 1) {
+        bossArmor.diffuse = new pc.Color(0.85, 0.28, 0.08); bossArmor.update();
+        message.textContent = 'TITAN-01 ESTÁ MIRANDO — ENTRE EM COVER!';
+        bossAttackClock = 1.15;
+      } else {
+        bossArmor.diffuse = new pc.Color(0.18, 0.23, 0.27); bossArmor.update();
+        if (!inCover) {
+          lives--;
+          message.textContent = 'TITAN-01 ATACOU! VOCÊ FOI ATINGIDO!';
+          if (lives <= 0) {
+            lives = 0; active = false; document.exitPointerLock?.();
+            message.textContent = 'VOCÊ FOI ELIMINADO — PONTUAÇÃO: ' + score;
+          }
+          updateHud();
+        } else {
+          message.textContent = 'ATAQUE BLOQUEADO PELO COVER!';
+        }
+        bossAttackClock = 2.4;
+      }
+    }
+  }
   if (active && railMoving) {
     railProgress = Math.min(1, railProgress + dt / railDuration);
     const eased = railProgress * railProgress * (3 - 2 * railProgress);
